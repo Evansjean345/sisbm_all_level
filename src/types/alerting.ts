@@ -18,6 +18,9 @@ export const EVENT_TYPES = [
   "harsh_driving",
   "engine_start",
   "engine_stop",
+  "site_entry",
+  "site_exit",
+  "parking_duration",
 ] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 

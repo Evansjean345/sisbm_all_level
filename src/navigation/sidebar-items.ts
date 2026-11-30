@@ -27,6 +27,7 @@ import {
   UsersRound,
   Wallet,
   Workflow,
+  SquareUser,
 } from "lucide-react";
 
 import type { NavGroup } from "@/navigation/types";
@@ -165,6 +166,25 @@ export const sidebarItems: NavGroup[] = [
         ],
       },
       {
+        id: "drivers",
+        title: "Gestion des conducteurs",
+        icon: UserGroupIcon,
+        subItems: [
+          {
+            id: "driver",
+            title: "Conducteurs",
+            url: "/dashboard/driver",
+            icon: SquareUser,
+          },
+          {
+            id: "group_driver",
+            title: "Équipes de conducteurs",
+            url: "/dashboard/group_driver",
+            icon: UsersRound,
+          },
+        ],
+      },
+      {
         id: "administration",
         title: "Administration & Habilitations",
         icon: ShieldCheck,
@@ -280,20 +300,6 @@ export const sidebarItems: NavGroup[] = [
         title: "Moteur de règles",
         url: "/dashboard/rules",
         icon: Workflow,
-      },
-      {
-        id: "drivers",
-        title: "Conducteurs",
-        icon: UserGroupIcon,
-        subItems: [
-          { id: "driver", title: "Conducteurs", url: "/dashboard/driver" },
-          {
-            id: "group_driver",
-            title: "Équipes de conducteurs",
-            url: "/dashboard/group_driver",
-            icon: UsersRound,
-          },
-        ],
       },
     ],
   },

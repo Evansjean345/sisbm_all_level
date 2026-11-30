@@ -4,10 +4,10 @@ import type { EventType, NotificationChannel, Severity } from "@/types/alerting"
 type Meta = { label: string; tone: StatusTone };
 
 export const eventTypeLabels: Record<EventType, string> = {
-  overspeed: "Excès de vitesse",
+  overspeed: "Vitesse de conduite",
   geofence_exit: "Sortie de zone",
-  geofence_entry: "Entrée en zone",
-  schedule_violation: "Circulation hors horaires",
+  geofence_entry: "Entrée de zone",
+  schedule_violation: "Circulation hors horaire",
   power_cut: "Coupure d'alimentation",
   disconnection: "Perte de connexion",
   sos: "Bouton SOS",
@@ -17,6 +17,9 @@ export const eventTypeLabels: Record<EventType, string> = {
   harsh_driving: "Conduite brusque",
   engine_start: "Démarrage moteur",
   engine_stop: "Arrêt moteur",
+  site_entry: "Entrée de site",
+  site_exit: "Sortie de site",
+  parking_duration: "Temps de stationnement",
 };
 
 export const severityMeta: Record<Severity, Meta> = {

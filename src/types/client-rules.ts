@@ -1,4 +1,4 @@
-import { EVENT_TYPES, type EventType, type NotificationChannel, type Severity } from "./alerting";
+import type { EventType, NotificationChannel, Severity } from "./alerting";
 
 /** Organisation propriétaire, telle que l'API la joint. */
 export interface OrganizationRef {
@@ -46,6 +46,32 @@ export interface Geofence {
 
 export type GeofencePayload = Omit<Geofence, "id" | "organization" | "updatedAt">;
 
+/**
+ * Site (point d'intérêt) : un point placé sur la carte, surveillé à l'entrée et à la sortie dans un
+ * rayon de détection (100 m par défaut) — règles « entrée de site » / « sortie de site ».
+ */
+export interface Site {
+  id: string;
+  organizationId: string;
+  organization: OrganizationRef;
+  name: string;
+  description: string | null;
+  position: LatLng;
+  radiusM: number;
+  color: string;
+  active: boolean;
+  updatedAt: string;
+}
+
+export interface SitePayload {
+  organizationId: string;
+  name: string;
+  description: string | null;
+  /** Absent tant que le point n'est pas placé : l'API refuse l'enregistrement. */
+  position: LatLng | null;
+  active: boolean;
+}
+
 /** Portée d'une politique : la plus précise l'emporte (véhicule > zone > globale) — à valider (§15). */
 export type SpeedScope = "global" | "zone" | "vehicle";
 
@@ -80,15 +106,47 @@ export const RULE_FIELDS = [
   "schedule",
   "ignition",
   "vehicle",
+  "site",
+  "parking_duration",
 ] as const;
 export type RuleField = (typeof RULE_FIELDS)[number];
 
+/**
+ * Les 7 règles du moteur (même liste que l'API, `RULE_TRIGGERS`), dans l'ordre d'affichage :
+ * vitesse de conduite, sortie / entrée de zone, entrée / sortie de site, circulation hors horaire,
+ * temps de stationnement.
+ */
+export const RULE_TRIGGERS = [
+  "overspeed",
+  "geofence_exit",
+  "geofence_entry",
+  "site_entry",
+  "site_exit",
+  "schedule_violation",
+  "parking_duration",
+] as const satisfies readonly EventType[];
+export type RuleTrigger = (typeof RULE_TRIGGERS)[number];
+
+export function isRuleTrigger(event: EventType): event is RuleTrigger {
+  return (RULE_TRIGGERS as readonly EventType[]).includes(event);
+}
+
+/** Limitation générale de vitesse (km/h) : valeur fixe de la règle « vitesse de conduite ». */
+export const GENERAL_SPEED_LIMIT_KPH = 90;
+
+/** Bornes d'un temps de stationnement (minutes). */
+export const PARKING_DURATION_MIN_MINUTES = 1;
+export const PARKING_DURATION_MAX_MINUTES = 10_080;
+
 /** Only expose configured resources that can actually trigger the selected event. */
 const EVENT_RULE_FIELDS: Partial<Record<EventType, readonly RuleField[]>> = {
-  overspeed: ["speed_policy"],
+  overspeed: ["speed"],
   geofence_exit: ["zone"],
   geofence_entry: ["zone"],
+  site_entry: ["site"],
+  site_exit: ["site"],
   schedule_violation: ["schedule"],
+  parking_duration: ["parking_duration"],
 };
 
 export function getRuleFieldsForEvent(event: EventType): RuleField[] {
@@ -101,12 +159,25 @@ export type RuleOperator = (typeof RULE_OPERATORS)[number];
 export const RULE_OPERATORS_BY_FIELD: Record<RuleField, readonly RuleOperator[]> = {
   speed: ["gt", "lt", "eq", "neq"],
   speed_policy: ["eq"],
-  zone: ["eq"],
+  zone: ["eq", "neq"],
   time: ["in", "outside"],
   duration: ["gt", "lt", "eq", "neq"],
-  schedule: ["eq"],
+  schedule: ["eq", "neq"],
   ignition: ["eq", "neq"],
   vehicle: ["eq", "neq"],
+  site: ["eq"],
+  parking_duration: ["eq", "neq", "lt", "gt"],
+};
+
+/** Condition de chacune des 7 règles : champ comparé et opérateurs autorisés (API, `RULE_CONDITIONS`). */
+export const RULE_CONDITIONS: Record<RuleTrigger, { field: RuleField; operators: readonly RuleOperator[] }> = {
+  overspeed: { field: "speed", operators: ["eq", "neq"] },
+  geofence_exit: { field: "zone", operators: ["eq", "neq"] },
+  geofence_entry: { field: "zone", operators: ["eq", "neq"] },
+  site_entry: { field: "site", operators: ["eq"] },
+  site_exit: { field: "site", operators: ["eq"] },
+  schedule_violation: { field: "schedule", operators: ["eq", "neq"] },
+  parking_duration: { field: "parking_duration", operators: ["eq", "neq", "lt", "gt"] },
 };
 
 export const DEFAULT_RULE_OPERATOR_BY_FIELD: Record<RuleField, RuleOperator> = {
@@ -118,9 +189,15 @@ export const DEFAULT_RULE_OPERATOR_BY_FIELD: Record<RuleField, RuleOperator> = {
   schedule: "eq",
   ignition: "eq",
   vehicle: "eq",
+  site: "eq",
+  parking_duration: "gt",
 };
 
-export function getRuleOperatorsForField(field: RuleField): readonly RuleOperator[] {
+/** Opérateurs d'une condition : ceux de la règle pour les 7 règles, sinon ceux du champ. */
+export function getRuleOperatorsForField(field: RuleField, trigger?: EventType): readonly RuleOperator[] {
+  if (trigger && isRuleTrigger(trigger) && RULE_CONDITIONS[trigger].field === field) {
+    return RULE_CONDITIONS[trigger].operators;
+  }
   return RULE_OPERATORS_BY_FIELD[field];
 }
 
@@ -152,7 +229,8 @@ export const RULE_PUSH_ONLY_EVENT_TYPES: readonly EventType[] = [
   "disconnection",
 ];
 
-export const RULE_FORM_EVENT_TYPES = EVENT_TYPES.filter((event) => !RULE_PUSH_ONLY_EVENT_TYPES.includes(event));
+/** Déclencheurs proposés par le formulaire : les 7 règles. */
+export const RULE_FORM_EVENT_TYPES: readonly RuleTrigger[] = RULE_TRIGGERS;
 
 export function isRulePushOnlyEvent(event: EventType): boolean {
   return RULE_PUSH_ONLY_EVENT_TYPES.includes(event);
@@ -173,6 +251,9 @@ export function getRuleNotificationChannels(
 
 export const RULE_ACTION_TYPES = ["alert", "notify", "incident", "command"] as const;
 export type RuleActionType = (typeof RULE_ACTION_TYPES)[number];
+
+/** Actions qu'une règle peut créer : envoyer une notification ou couper le moteur (API, `RULE_ENGINE_ACTION_TYPES`). */
+export const RULE_FORM_ACTION_TYPES = ["notify", "command"] as const satisfies readonly RuleActionType[];
 
 export interface RuleAction {
   id: string;

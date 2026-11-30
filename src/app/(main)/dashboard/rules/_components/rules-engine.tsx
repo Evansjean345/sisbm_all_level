@@ -3,7 +3,14 @@
 import { useEffect, useState } from "react";
 
 import { cn } from "cn";
-import { ArrowRight, ChevronDown, Pencil, Plus, Trash2, Workflow } from "lucide-react";
+import {
+  ArrowRight,
+  ChevronDown,
+  Pencil,
+  Plus,
+  Trash2,
+  Workflow,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import { eventTypeLabels, severityMeta } from "@/components/alerting-labels";
@@ -13,7 +20,13 @@ import { StatusBadge } from "@/components/status-badge";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
@@ -23,21 +36,49 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Field, FieldDescription, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
+import {
+  Field,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+} from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { OrganizationFilter, OrganizationSelect } from "@/features/common/organization/organization-select";
+import {
+  OrganizationFilter,
+  OrganizationSelect,
+} from "@/features/common/organization/organization-select";
 import {
   useGeofences,
   useRules,
   useSaveRule,
-  useSpeedPolicies,
+  useSites,
   useToggleClientRule,
 } from "@/hooks/api/use-client-rules";
 import { useVehicleGroups } from "@/hooks/api/use-groups";
@@ -49,14 +90,24 @@ import { formatDateTime, formatRelative } from "@/lib/format";
 /** Identifiant local d'une ligne de formulaire (l'API renumérote à l'enregistrement). */
 const localId = () => crypto.randomUUID();
 
-import { type EventType, type NotificationChannel, SEVERITIES, type Severity } from "@/types/alerting";
+import {
+  type EventType,
+  type NotificationChannel,
+  SEVERITIES,
+  type Severity,
+} from "@/types/alerting";
 import {
   DEFAULT_RULE_OPERATOR_BY_FIELD,
+  GENERAL_SPEED_LIMIT_KPH,
   getRuleFieldsForEvent,
   getRuleNotificationChannels,
   getRuleOperatorsForField,
   isRulePushOnlyEvent,
-  RULE_ACTION_TYPES,
+  isRuleTrigger,
+  PARKING_DURATION_MAX_MINUTES,
+  PARKING_DURATION_MIN_MINUTES,
+  RULE_CONDITIONS,
+  RULE_FORM_ACTION_TYPES,
   RULE_FORM_EVENT_TYPES,
   type Rule,
   type RuleActionType,
@@ -68,19 +119,57 @@ import {
 import type { Group } from "@/types/group";
 import type { Vehicle } from "@/types/vehicle";
 
-const FIELD_LABELS: Record<RuleField, { label: string; placeholder: string }> = {
-  speed: { label: "Vitesse (km/h)", placeholder: "110" },
-  speed_policy: { label: "Politique de vitesse", placeholder: "Choisir une politique" },
-  zone: { label: "Zone", placeholder: "Choisir une zone" },
-  time: { label: "Heure", placeholder: "22:00-05:00" },
-  duration: { label: "Durée (s)", placeholder: "60" },
-  schedule: { label: "Calendrier d'utilisation", placeholder: "Choisir un calendrier" },
-  ignition: { label: "Contact moteur", placeholder: "allumé" },
-  vehicle: { label: "Véhicule", placeholder: "AB-1234-CI" },
-};
+const FIELD_LABELS: Record<RuleField, { label: string; placeholder: string }> =
+  {
+    speed: {
+      label: "Vitesse de conduite",
+      placeholder: String(GENERAL_SPEED_LIMIT_KPH),
+    },
+    speed_policy: {
+      label: "Politique de vitesse",
+      placeholder: "Choisir une politique",
+    },
+    zone: { label: "Zone", placeholder: "Choisir une zone" },
+    time: { label: "Heure", placeholder: "22:00-05:00" },
+    duration: { label: "Durée (s)", placeholder: "60" },
+    schedule: {
+      label: "Calendrier d'utilisation",
+      placeholder: "Choisir un calendrier",
+    },
+    ignition: { label: "Contact moteur", placeholder: "allumé" },
+    vehicle: { label: "Véhicule", placeholder: "AB-1234-CI" },
+    site: {
+      label: "Point d'intérêt (site)",
+      placeholder: "Choisir un point d'intérêt",
+    },
+    parking_duration: {
+      label: "Temps de stationnement (min)",
+      placeholder: "30",
+    },
+  };
+
+/** Condition par défaut d'une règle : son champ, son premier opérateur, la limitation générale pour la vitesse. */
+function defaultRuleCondition(
+  trigger: EventType,
+): Rule["conditions"][number] | null {
+  if (!isRuleTrigger(trigger)) return null;
+  const { field, operators } = RULE_CONDITIONS[trigger];
+  return {
+    id: localId(),
+    field,
+    operator: operators[0] ?? DEFAULT_RULE_OPERATOR_BY_FIELD[field],
+    value: field === "speed" ? String(GENERAL_SPEED_LIMIT_KPH) : "",
+    target: { type: "all" },
+  };
+}
 
 type RuleOption = { value: string; label: string };
-type RuleOptionSource = { options: RuleOption[]; isLoading: boolean; error: unknown; emptyMessage?: string };
+type RuleOptionSource = {
+  options: RuleOption[];
+  isLoading: boolean;
+  error: unknown;
+  emptyMessage?: string;
+};
 
 const CONDITION_TARGET_TYPES = ["all", "vehicle", "fleet"] as const;
 type ConditionTargetType = (typeof CONDITION_TARGET_TYPES)[number];
@@ -100,11 +189,23 @@ const OPERATOR_LABELS: Record<RuleOperator, string> = {
   outside: "hors de la plage",
 };
 
-const ACTION_LABELS: Record<RuleActionType, { label: string; placeholder: string }> = {
+const ACTION_LABELS: Record<
+  RuleActionType,
+  { label: string; placeholder: string }
+> = {
   alert: { label: "Créer une alerte", placeholder: "Gravité de l'alerte" },
-  notify: { label: "Envoyer une notification", placeholder: "Destinataires ou groupe (facultatif)" },
-  incident: { label: "Ouvrir un incident", placeholder: "File : Sécurité / SOC" },
-  command: { label: "Couper le moteur", placeholder: "Coupure moteur (avec confirmation)" },
+  notify: {
+    label: "Envoyer une notification",
+    placeholder: "Destinataires ou groupe (facultatif)",
+  },
+  incident: {
+    label: "Ouvrir un incident",
+    placeholder: "File : Sécurité / SOC",
+  },
+  command: {
+    label: "Couper le moteur",
+    placeholder: "Coupure moteur (avec confirmation)",
+  },
 };
 
 const NOTIFICATION_CHANNEL_LABELS: Record<NotificationChannel, string> = {
@@ -117,7 +218,11 @@ function getTimeRangePart(value: string, index: 0 | 1): string {
   return value.split("-", 2)[index] ?? "";
 }
 
-function updateTimeRangePart(value: string, index: 0 | 1, part: string): string {
+function updateTimeRangePart(
+  value: string,
+  index: 0 | 1,
+  part: string,
+): string {
   const parts = value.split("-", 2);
   parts[index] = part;
   return `${parts[0] ?? ""}-${parts[1] ?? ""}`;
@@ -125,6 +230,8 @@ function updateTimeRangePart(value: string, index: 0 | 1, part: string): string 
 
 function RuleConditionValue({
   conditionId,
+  trigger,
+  operator,
   field,
   value,
   values,
@@ -135,6 +242,8 @@ function RuleConditionValue({
   onChange,
 }: {
   conditionId: string;
+  trigger: EventType;
+  operator: RuleOperator;
   field: RuleField;
   value: string;
   values?: string[];
@@ -142,23 +251,60 @@ function RuleConditionValue({
   valueLabels?: string[];
   source?: RuleOptionSource;
   multiple?: boolean;
-  onChange: (value: string, label?: string, values?: string[], labels?: string[]) => void;
+  onChange: (
+    value: string,
+    label?: string,
+    values?: string[],
+    labels?: string[],
+  ) => void;
 }) {
-  if (field === "speed_policy" || field === "zone" || field === "schedule") {
+  if (trigger === "overspeed" && field === "speed") {
+    return (
+      <div className="flex min-h-9 min-w-0 items-center gap-2 rounded-md border border-dashed px-3 text-sm">
+        <span className="shrink-0 whitespace-nowrap font-medium">
+          {GENERAL_SPEED_LIMIT_KPH} km/h
+        </span>
+        <span className="truncate text-muted-foreground">
+          · limitation générale
+        </span>
+      </div>
+    );
+  }
+
+  if (
+    field === "speed_policy" ||
+    field === "zone" ||
+    field === "schedule" ||
+    field === "site"
+  ) {
     const options = source?.options ?? [];
     if (multiple) {
       const selectedValues = values?.length ? values : value ? [value] : [];
-      const selectedLabels = valueLabels?.length ? valueLabels : valueLabel ? [valueLabel] : [];
-      const labelsByValue = new Map(options.map((option) => [option.value, option.label]));
+      const selectedLabels = valueLabels?.length
+        ? valueLabels
+        : valueLabel
+          ? [valueLabel]
+          : [];
+      const labelsByValue = new Map(
+        options.map((option) => [option.value, option.label]),
+      );
+      const zoneHint =
+        operator === "neq"
+          ? "La règle se déclenche si le véhicule sort d'une zone autre que celles sélectionnées."
+          : "La règle se déclenche si le véhicule sort d'au moins une des zones sélectionnées.";
       const labels = selectedValues.map(
-        (selected, index) => labelsByValue.get(selected) ?? selectedLabels[index] ?? "Zone indisponible",
+        (selected, index) =>
+          labelsByValue.get(selected) ??
+          selectedLabels[index] ??
+          "Zone indisponible",
       );
       const statusMessage = source?.error
         ? getErrorMessage(source.error)
         : source?.isLoading
           ? "Chargement des zones…"
           : options.length === 0
-            ? (source?.emptyMessage ?? "Aucune zone active configurée pour une sortie.")
+            ? (source?.emptyMessage ??
+              "Aucune zone active configurée pour une sortie.")
             : null;
 
       return (
@@ -170,7 +316,10 @@ function RuleConditionValue({
                 variant="outline"
                 className="w-full justify-between font-normal"
                 aria-label={FIELD_LABELS[field].label}
-                disabled={(source?.isLoading ?? false) || (options.length === 0 && selectedValues.length === 0)}
+                disabled={
+                  (source?.isLoading ?? false) ||
+                  (options.length === 0 && selectedValues.length === 0)
+                }
               >
                 <span className="truncate">
                   {selectedValues.length === 0
@@ -182,7 +331,10 @@ function RuleConditionValue({
                 <ChevronDown />
               </Button>
             </PopoverTrigger>
-            <PopoverContent align="start" className="w-[var(--radix-popover-trigger-width)] p-2">
+            <PopoverContent
+              align="start"
+              className="w-[var(--radix-popover-trigger-width)] p-2"
+            >
               <div className="flex max-h-60 flex-col gap-1 overflow-y-auto">
                 {selectedValues
                   .filter((selected) => !labelsByValue.has(selected))
@@ -199,14 +351,26 @@ function RuleConditionValue({
                           checked
                           onCheckedChange={(checked) => {
                             if (checked === true) return;
-                            const nextValues = selectedValues.filter((item) => item !== selected);
-                            const nextLabels = selectedValues.flatMap((item, itemIndex) =>
-                              item === selected ? [] : [labels[itemIndex] ?? "Zone indisponible"],
+                            const nextValues = selectedValues.filter(
+                              (item) => item !== selected,
                             );
-                            onChange(nextValues[0] ?? "", nextLabels[0], nextValues, nextLabels);
+                            const nextLabels = selectedValues.flatMap(
+                              (item, itemIndex) =>
+                                item === selected
+                                  ? []
+                                  : [labels[itemIndex] ?? "Zone indisponible"],
+                            );
+                            onChange(
+                              nextValues[0] ?? "",
+                              nextLabels[0],
+                              nextValues,
+                              nextLabels,
+                            );
                           }}
                         />
-                        <span className="min-w-0 truncate text-sm">{labels[selectedIndex] ?? "Zone indisponible"}</span>
+                        <span className="min-w-0 truncate text-sm">
+                          {labels[selectedIndex] ?? "Zone indisponible"}
+                        </span>
                       </label>
                     );
                   })}
@@ -224,19 +388,30 @@ function RuleConditionValue({
                         onCheckedChange={(nextChecked) => {
                           const nextValues = nextChecked
                             ? [...selectedValues, option.value]
-                            : selectedValues.filter((item) => item !== option.value);
+                            : selectedValues.filter(
+                                (item) => item !== option.value,
+                              );
                           const nextLabels = nextValues.map((item) => {
                             const selectedIndex = selectedValues.indexOf(item);
                             return (
                               labelsByValue.get(item) ??
-                              (selectedIndex >= 0 ? selectedLabels[selectedIndex] : undefined) ??
+                              (selectedIndex >= 0
+                                ? selectedLabels[selectedIndex]
+                                : undefined) ??
                               option.label
                             );
                           });
-                          onChange(nextValues[0] ?? "", nextLabels[0], nextValues, nextLabels);
+                          onChange(
+                            nextValues[0] ?? "",
+                            nextLabels[0],
+                            nextValues,
+                            nextLabels,
+                          );
                         }}
                       />
-                      <span className="min-w-0 truncate text-sm">{option.label}</span>
+                      <span className="min-w-0 truncate text-sm">
+                        {option.label}
+                      </span>
                     </label>
                   );
                 })}
@@ -244,12 +419,14 @@ function RuleConditionValue({
             </PopoverContent>
           </Popover>
           {statusMessage ? (
-            <FieldDescription role={source?.error ? "alert" : undefined}>{statusMessage}</FieldDescription>
+            <FieldDescription role={source?.error ? "alert" : undefined}>
+              {statusMessage}
+            </FieldDescription>
           ) : null}
           <FieldDescription>
             {selectedValues.length === 0
               ? "Sélectionnez au moins une zone."
-              : "La règle se déclenche si le véhicule sort d'au moins une des zones sélectionnées."}
+              : zoneHint}
           </FieldDescription>
         </div>
       );
@@ -273,13 +450,18 @@ function RuleConditionValue({
           }}
           disabled={(source?.isLoading ?? false) || options.length === 0}
         >
-          <SelectTrigger className="w-full" aria-label={FIELD_LABELS[field].label}>
+          <SelectTrigger
+            className="w-full"
+            aria-label={FIELD_LABELS[field].label}
+          >
             <SelectValue placeholder={FIELD_LABELS[field].placeholder} />
           </SelectTrigger>
           <SelectContent position="popper" className="max-h-72">
             <SelectGroup>
               {value && !optionExists ? (
-                <SelectItem value={value}>{valueLabel ?? "Configuration indisponible"}</SelectItem>
+                <SelectItem value={value}>
+                  {valueLabel ?? "Configuration indisponible"}
+                </SelectItem>
               ) : null}
               {options.map((option) => (
                 <SelectItem key={option.value} value={option.value}>
@@ -290,7 +472,9 @@ function RuleConditionValue({
           </SelectContent>
         </Select>
         {statusMessage ? (
-          <FieldDescription role={source?.error ? "alert" : undefined}>{statusMessage}</FieldDescription>
+          <FieldDescription role={source?.error ? "alert" : undefined}>
+            {statusMessage}
+          </FieldDescription>
         ) : null}
       </div>
     );
@@ -306,7 +490,9 @@ function RuleConditionValue({
             type="time"
             aria-label="Heure de début"
             value={getTimeRangePart(value, 0)}
-            onChange={(event) => onChange(updateTimeRangePart(value, 0, event.target.value))}
+            onChange={(event) =>
+              onChange(updateTimeRangePart(value, 0, event.target.value))
+            }
           />
         </label>
         {/* biome-ignore lint/a11y/noLabelWithoutControl: le contrôle (Input) est dans le label */}
@@ -316,9 +502,29 @@ function RuleConditionValue({
             type="time"
             aria-label="Heure de fin"
             value={getTimeRangePart(value, 1)}
-            onChange={(event) => onChange(updateTimeRangePart(value, 1, event.target.value))}
+            onChange={(event) =>
+              onChange(updateTimeRangePart(value, 1, event.target.value))
+            }
           />
         </label>
+      </div>
+    );
+  }
+
+  if (field === "parking_duration") {
+    return (
+      <div className="flex min-w-0 items-center gap-2">
+        <Input
+          type="number"
+          min={PARKING_DURATION_MIN_MINUTES}
+          max={PARKING_DURATION_MAX_MINUTES}
+          step={1}
+          aria-label={`Valeur : ${FIELD_LABELS[field].label}`}
+          value={value}
+          placeholder={FIELD_LABELS[field].placeholder}
+          onChange={(event) => onChange(event.target.value)}
+        />
+        <span className="shrink-0 text-muted-foreground text-sm">minutes</span>
       </div>
     );
   }
@@ -368,14 +574,20 @@ function RuleConditionScope({
       : fleets.find((fleet) => fleet.id === targetId)?.name;
 
   return (
-    <FieldGroup className={cn("grid gap-3 sm:grid-cols-2", hasOperatorChoices ? "sm:col-span-3" : "sm:col-span-2")}>
+    <FieldGroup
+      className={cn(
+        "grid gap-3 sm:grid-cols-2",
+        hasOperatorChoices ? "sm:col-span-3" : "sm:col-span-2",
+      )}
+    >
       <Field className="gap-1.5">
         <FieldLabel htmlFor={`${targetLabelId}-type`}>Appliquer à</FieldLabel>
         <Select
           value={targetType}
           onValueChange={(value) => {
             if (value === "all") onChange({ type: "all" });
-            else if (value === "vehicle" || value === "fleet") onChange({ type: value, id: "" });
+            else if (value === "vehicle" || value === "fleet")
+              onChange({ type: value, id: "" });
           }}
         >
           <SelectTrigger id={`${targetLabelId}-type`} className="w-full">
@@ -394,11 +606,15 @@ function RuleConditionScope({
       </Field>
       {targetType === "all" ? (
         <Field className="gap-1.5">
-          <FieldDescription>La condition s'applique à tous les véhicules de ce client.</FieldDescription>
+          <FieldDescription>
+            La condition s'applique à tous les véhicules de ce client.
+          </FieldDescription>
         </Field>
       ) : (
         <Field className="gap-1.5">
-          <FieldLabel htmlFor={`${targetLabelId}-resource`}>{TARGET_LABELS[targetType]}</FieldLabel>
+          <FieldLabel htmlFor={`${targetLabelId}-resource`}>
+            {TARGET_LABELS[targetType]}
+          </FieldLabel>
           <Select
             value={targetId}
             onValueChange={(id) =>
@@ -407,18 +623,27 @@ function RuleConditionScope({
                 id,
                 label:
                   (targetType === "vehicle"
-                    ? vehicles.find((vehicle) => vehicle.id === id)?.registration
-                    : fleets.find((fleet) => fleet.id === id)?.name) ?? undefined,
+                    ? vehicles.find((vehicle) => vehicle.id === id)
+                        ?.registration
+                    : fleets.find((fleet) => fleet.id === id)?.name) ??
+                  undefined,
               })
             }
             disabled={!resourcesEnabled || isLoading || options.length === 0}
           >
             <SelectTrigger id={`${targetLabelId}-resource`} className="w-full">
-              <SelectValue placeholder={targetType === "vehicle" ? "Choisir un véhicule" : "Choisir une flotte"} />
+              <SelectValue
+                placeholder={
+                  targetType === "vehicle"
+                    ? "Choisir un véhicule"
+                    : "Choisir une flotte"
+                }
+              />
             </SelectTrigger>
             <SelectContent position="popper" className="max-h-72">
               <SelectGroup>
-                {targetId && !options.some((option) => option.id === targetId) ? (
+                {targetId &&
+                !options.some((option) => option.id === targetId) ? (
                   <SelectItem value={targetId}>
                     {target && target.type !== "all"
                       ? (target.label ?? "Ressource indisponible")
@@ -452,7 +677,10 @@ function RuleConditionScope({
                       : "Aucune flotte disponible."}
             </FieldDescription>
           ) : null}
-          {targetId && resourcesEnabled && !isLoading && !selectedTargetLabel ? (
+          {targetId &&
+          resourcesEnabled &&
+          !isLoading &&
+          !selectedTargetLabel ? (
             <FieldDescription role="alert">
               La ressource sélectionnée n'est plus disponible pour ce client.
             </FieldDescription>
@@ -491,6 +719,14 @@ function RuleActionValue({
     );
   }
 
+  if (type === "command") {
+    return (
+      <div className="flex min-h-9 min-w-0 items-center rounded-md border border-dashed px-3 text-sm">
+        Coupure moteur du véhicule concerné
+      </div>
+    );
+  }
+
   return (
     <Input
       aria-label="Paramètre de l'action"
@@ -516,9 +752,13 @@ function RuleNotificationChannels({
   return (
     <div className="flex flex-col gap-1">
       <div className="flex flex-wrap items-center gap-2">
-        <Badge variant="secondary">{NOTIFICATION_CHANNEL_LABELS.push} · obligatoire</Badge>
+        <Badge variant="secondary">
+          {NOTIFICATION_CHANNEL_LABELS.push} · obligatoire
+        </Badge>
         {pushOnly ? (
-          <span className="text-muted-foreground text-xs">Canal imposé pour cet événement.</span>
+          <span className="text-muted-foreground text-xs">
+            Canal imposé pour cet événement.
+          </span>
         ) : (
           <ToggleGroup
             type="multiple"
@@ -532,42 +772,93 @@ function RuleNotificationChannels({
                 getRuleNotificationChannels(trigger, [
                   "push",
                   ...selected.filter(
-                    (channel): channel is NotificationChannel => channel === "sms" || channel === "email",
+                    (channel): channel is NotificationChannel =>
+                      channel === "sms" || channel === "email",
                   ),
                 ]),
               )
             }
           >
-            <ToggleGroupItem value="sms">{NOTIFICATION_CHANNEL_LABELS.sms}</ToggleGroupItem>
-            <ToggleGroupItem value="email">{NOTIFICATION_CHANNEL_LABELS.email}</ToggleGroupItem>
+            <ToggleGroupItem value="sms">
+              {NOTIFICATION_CHANNEL_LABELS.sms}
+            </ToggleGroupItem>
+            <ToggleGroupItem value="email">
+              {NOTIFICATION_CHANNEL_LABELS.email}
+            </ToggleGroupItem>
           </ToggleGroup>
         )}
       </div>
-      {pushOnly ? <p className="text-muted-foreground text-xs">SMS et e-mail ne sont pas disponibles ici.</p> : null}
+      {pushOnly ? (
+        <p className="text-muted-foreground text-xs">
+          SMS et e-mail ne sont pas disponibles ici.
+        </p>
+      ) : null}
     </div>
   );
 }
 
-function normalizeRuleNotificationActions(trigger: EventType, actions: Rule["actions"]): Rule["actions"] {
+function normalizeRuleNotificationActions(
+  trigger: EventType,
+  actions: Rule["actions"],
+): Rule["actions"] {
   return actions.map((action) =>
-    action.type === "notify" ? { ...action, channels: getRuleNotificationChannels(trigger, action.channels) } : action,
+    action.type === "notify"
+      ? {
+          ...action,
+          channels: getRuleNotificationChannels(trigger, action.channels),
+        }
+      : action,
   );
 }
 
-function normalizeRuleConditionOperator(condition: Rule["conditions"][number]): Rule["conditions"][number] {
-  const operators = getRuleOperatorsForField(condition.field);
-  return operators.includes(condition.operator)
+function normalizeRuleConditionOperator(
+  condition: Rule["conditions"][number],
+  trigger: EventType,
+): Rule["conditions"][number] {
+  const operators = getRuleOperatorsForField(condition.field, trigger);
+  const normalized = operators.includes(condition.operator)
     ? condition
-    : { ...condition, operator: DEFAULT_RULE_OPERATOR_BY_FIELD[condition.field] };
+    : {
+        ...condition,
+        operator:
+          operators[0] ?? DEFAULT_RULE_OPERATOR_BY_FIELD[condition.field],
+      };
+  // Vitesse de conduite : toujours comparée à la limitation générale.
+  return trigger === "overspeed" && normalized.field === "speed"
+    ? { ...normalized, value: String(GENERAL_SPEED_LIMIT_KPH) }
+    : normalized;
 }
 
-function hasRuleConditionOperatorChoices(field: RuleField): boolean {
-  return getRuleOperatorsForField(field).length > 1;
+function hasRuleConditionOperatorChoices(
+  field: RuleField,
+  trigger: EventType,
+): boolean {
+  return getRuleOperatorsForField(field, trigger).length > 1;
+}
+
+/** Actions retenues par le formulaire : notification et coupure moteur, une fois chacune. */
+function keepRuleFormActions(actions: Rule["actions"]): Rule["actions"] {
+  const seen = new Set<RuleActionType>();
+  return actions.filter((action) => {
+    if (
+      !(RULE_FORM_ACTION_TYPES as readonly RuleActionType[]).includes(
+        action.type,
+      ) ||
+      seen.has(action.type)
+    ) {
+      return false;
+    }
+    seen.add(action.type);
+    return true;
+  });
 }
 
 type RuleView = "cards" | "table";
 
-function ruleConditionText(condition: Rule["conditions"][number], lowercaseField = false): string {
+function ruleConditionText(
+  condition: Rule["conditions"][number],
+  lowercaseField = false,
+): string {
   const fieldLabel = FIELD_LABELS[condition.field].label;
   const zoneLabels = condition.valueLabels;
   const target =
@@ -577,17 +868,32 @@ function ruleConditionText(condition: Rule["conditions"][number], lowercaseField
         ? ` · Flotte : ${condition.target.label ?? "Flotte"}`
         : "";
   if (condition.field === "zone" && zoneLabels && zoneLabels.length > 0) {
-    return `${lowercaseField ? "zones" : "Zones"} : ${zoneLabels.join(" ou ")}${target}`;
+    const zones = condition.operator === "neq" ? "zones autres que" : "zones";
+    return `${lowercaseField ? zones : zones.charAt(0).toUpperCase() + zones.slice(1)} : ${zoneLabels.join(" ou ")}${target}`;
   }
-  return `${lowercaseField ? fieldLabel.toLowerCase() : fieldLabel} ${OPERATOR_LABELS[condition.operator]} ${condition.valueLabel ?? condition.value}${target}`;
+  if (condition.field === "site") {
+    return `${lowercaseField ? fieldLabel.toLowerCase() : fieldLabel} : ${condition.valueLabel ?? condition.value}${target}`;
+  }
+  let value = condition.valueLabel ?? condition.value;
+  if (condition.field === "speed")
+    value = `${condition.value} km/h (limitation générale)`;
+  if (condition.field === "parking_duration") value = `${condition.value} min`;
+  return `${lowercaseField ? fieldLabel.toLowerCase() : fieldLabel} ${OPERATOR_LABELS[condition.operator]} ${value}${target}`;
 }
 
 /** Phrase lisible d'une règle : « Quand Excès de vitesse et Vitesse supérieur à 110 → … ». */
-function ruleSentence(r: Pick<Rule, "trigger" | "conditions" | "actions">): string {
-  const conds = r.conditions.map((condition) => ruleConditionText(condition, true));
+function ruleSentence(
+  r: Pick<Rule, "trigger" | "conditions" | "actions">,
+): string {
+  const conds = r.conditions.map((condition) =>
+    ruleConditionText(condition, true),
+  );
   const acts = r.actions.map((a) =>
     a.type === "notify"
-      ? `${ACTION_LABELS[a.type].label.toLowerCase()} (${getRuleNotificationChannels(r.trigger, a.channels)
+      ? `${ACTION_LABELS[a.type].label.toLowerCase()} (${getRuleNotificationChannels(
+          r.trigger,
+          a.channels,
+        )
           .map((channel) => NOTIFICATION_CHANNEL_LABELS[channel])
           .join(", ")})`
       : ACTION_LABELS[a.type].label.toLowerCase(),
@@ -599,12 +905,17 @@ function ruleSentence(r: Pick<Rule, "trigger" | "conditions" | "actions">): stri
  * Moteur de règles (rubrique client) : générique et transversal (§16) — déclencheur, conditions
  * (ET logique) et actions. Même écran pour la plateforme Client et la fiche client.
  */
-export function RulesEngine({ organizationId: scoped }: { organizationId?: string } = {}) {
+export function RulesEngine({
+  organizationId: scoped,
+}: { organizationId?: string } = {}) {
   const [filterOrg, setFilterOrg] = useState<string | undefined>();
   const organizationId = scoped ?? filterOrg;
   const rules = useRules(organizationId);
   const toggle = useToggleClientRule();
-  const [editing, setEditing] = useState<{ open: boolean; rule: Rule | null }>({ open: false, rule: null });
+  const [editing, setEditing] = useState<{ open: boolean; rule: Rule | null }>({
+    open: false,
+    rule: null,
+  });
   const [view, setView] = useState<RuleView>("cards");
   const rows = rules.data ?? [];
 
@@ -656,8 +967,9 @@ export function RulesEngine({ organizationId: scoped }: { organizationId?: strin
         <Workflow />
         <AlertTitle>Règles enregistrées</AlertTitle>
         <AlertDescription>
-          Les règles sont stockées et vérifiées par l'API ; leur évaluation sur les événements GPS (déclenchements,
-          alertes, incidents) n'est pas encore active.
+          Les règles sont stockées et vérifiées par l'API ; leur évaluation sur
+          les événements GPS (déclenchements, alertes, incidents) n'est pas
+          encore active.
         </AlertDescription>
       </Alert>
 
@@ -666,7 +978,11 @@ export function RulesEngine({ organizationId: scoped }: { organizationId?: strin
       ) : rules.isError ? (
         <ErrorState error={rules.error} onRetry={() => rules.refetch()} />
       ) : rows.length === 0 ? (
-        <EmptyState icon={<Workflow />} title="Aucune règle" description="Créez la première automatisation." />
+        <EmptyState
+          icon={<Workflow />}
+          title="Aucune règle"
+          description="Créez la première automatisation."
+        />
       ) : view === "cards" ? (
         <div className="grid gap-4 lg:grid-cols-2">
           {rows.map((r) => (
@@ -674,12 +990,18 @@ export function RulesEngine({ organizationId: scoped }: { organizationId?: strin
               <CardHeader>
                 <CardTitle className="flex flex-wrap items-center gap-2">
                   {r.name}
-                  <StatusBadge tone={severityMeta[r.severity].tone}>{severityMeta[r.severity].label}</StatusBadge>
+                  <StatusBadge tone={severityMeta[r.severity].tone}>
+                    {severityMeta[r.severity].label}
+                  </StatusBadge>
                 </CardTitle>
-                <CardDescription>{r.description ?? (scoped ? "" : r.organization.name)}</CardDescription>
+                <CardDescription>
+                  {r.description ?? (scoped ? "" : r.organization.name)}
+                </CardDescription>
               </CardHeader>
               <CardContent className="flex flex-col gap-3">
-                <p className="rounded-md bg-muted/50 p-2.5 text-sm">{ruleSentence(r)}</p>
+                <p className="rounded-md bg-muted/50 p-2.5 text-sm">
+                  {ruleSentence(r)}
+                </p>
                 <div className="flex flex-wrap items-center gap-1.5 text-xs">
                   <Badge variant="outline">{eventTypeLabels[r.trigger]}</Badge>
                   {r.conditions.map((c) => (
@@ -692,8 +1014,13 @@ export function RulesEngine({ organizationId: scoped }: { organizationId?: strin
                     <Badge key={a.id}>
                       {ACTION_LABELS[a.type].label}
                       {a.type === "notify"
-                        ? ` · ${getRuleNotificationChannels(r.trigger, a.channels)
-                            .map((channel) => NOTIFICATION_CHANNEL_LABELS[channel])
+                        ? ` · ${getRuleNotificationChannels(
+                            r.trigger,
+                            a.channels,
+                          )
+                            .map(
+                              (channel) => NOTIFICATION_CHANNEL_LABELS[channel],
+                            )
                             .join(", ")}`
                         : ""}
                     </Badge>
@@ -702,17 +1029,26 @@ export function RulesEngine({ organizationId: scoped }: { organizationId?: strin
                 <div className="flex items-center justify-between gap-2 border-t pt-3">
                   <span className="text-muted-foreground text-xs">
                     Déclenchée {r.triggerCount} fois
-                    {r.lastTriggeredAt ? ` · dernière ${formatRelative(r.lastTriggeredAt)}` : " · jamais"}
+                    {r.lastTriggeredAt
+                      ? ` · dernière ${formatRelative(r.lastTriggeredAt)}`
+                      : " · jamais"}
                     {scoped ? "" : ` · ${r.organization.name}`}
                   </span>
                   <div className="flex items-center gap-2">
                     <Switch
                       checked={r.active}
-                      aria-label={r.active ? "Désactiver la règle" : "Activer la règle"}
+                      aria-label={
+                        r.active ? "Désactiver la règle" : "Activer la règle"
+                      }
                       onCheckedChange={(active) =>
                         toggle.mutate(
                           { kind: "rule", id: r.id, active },
-                          { onSuccess: () => toast.success(active ? "Règle activée" : "Règle désactivée") },
+                          {
+                            onSuccess: () =>
+                              toast.success(
+                                active ? "Règle activée" : "Règle désactivée",
+                              ),
+                          },
                         )
                       }
                     />
@@ -726,7 +1062,9 @@ export function RulesEngine({ organizationId: scoped }: { organizationId?: strin
                     </Button>
                   </div>
                 </div>
-                <span className="sr-only">Modifiée le {formatDateTime(r.updatedAt)}</span>
+                <span className="sr-only">
+                  Modifiée le {formatDateTime(r.updatedAt)}
+                </span>
               </CardContent>
             </Card>
           ))}
@@ -757,14 +1095,22 @@ export function RulesEngine({ organizationId: scoped }: { organizationId?: strin
                       <div className="flex flex-col gap-0.5">
                         <span className="font-medium">{r.name}</span>
                         {r.description ? (
-                          <span className="max-w-56 truncate text-muted-foreground text-xs">{r.description}</span>
+                          <span className="max-w-56 truncate text-muted-foreground text-xs">
+                            {r.description}
+                          </span>
                         ) : null}
                       </div>
-                      <span className="sr-only">Modifiée le {formatDateTime(r.updatedAt)}</span>
+                      <span className="sr-only">
+                        Modifiée le {formatDateTime(r.updatedAt)}
+                      </span>
                     </TableCell>
-                    {scoped ? null : <TableCell>{r.organization.name}</TableCell>}
+                    {scoped ? null : (
+                      <TableCell>{r.organization.name}</TableCell>
+                    )}
                     <TableCell>
-                      <Badge variant="outline">{eventTypeLabels[r.trigger]}</Badge>
+                      <Badge variant="outline">
+                        {eventTypeLabels[r.trigger]}
+                      </Badge>
                     </TableCell>
                     <TableCell className="max-w-72 whitespace-normal">
                       {r.conditions.length ? (
@@ -776,7 +1122,9 @@ export function RulesEngine({ organizationId: scoped }: { organizationId?: strin
                           ))}
                         </div>
                       ) : (
-                        <span className="text-muted-foreground">Aucune condition</span>
+                        <span className="text-muted-foreground">
+                          Aucune condition
+                        </span>
                       )}
                     </TableCell>
                     <TableCell className="max-w-56 whitespace-normal">
@@ -785,8 +1133,14 @@ export function RulesEngine({ organizationId: scoped }: { organizationId?: strin
                           <Badge key={a.id}>
                             {ACTION_LABELS[a.type].label}
                             {a.type === "notify"
-                              ? ` · ${getRuleNotificationChannels(r.trigger, a.channels)
-                                  .map((channel) => NOTIFICATION_CHANNEL_LABELS[channel])
+                              ? ` · ${getRuleNotificationChannels(
+                                  r.trigger,
+                                  a.channels,
+                                )
+                                  .map(
+                                    (channel) =>
+                                      NOTIFICATION_CHANNEL_LABELS[channel],
+                                  )
                                   .join(", ")}`
                               : ""}
                           </Badge>
@@ -794,22 +1148,33 @@ export function RulesEngine({ organizationId: scoped }: { organizationId?: strin
                       </div>
                     </TableCell>
                     <TableCell>
-                      <StatusBadge tone={severityMeta[r.severity].tone}>{severityMeta[r.severity].label}</StatusBadge>
+                      <StatusBadge tone={severityMeta[r.severity].tone}>
+                        {severityMeta[r.severity].label}
+                      </StatusBadge>
                     </TableCell>
                     <TableCell>
                       <span className="block">{r.triggerCount} fois</span>
                       <span className="block text-muted-foreground text-xs">
-                        {r.lastTriggeredAt ? formatRelative(r.lastTriggeredAt) : "Jamais"}
+                        {r.lastTriggeredAt
+                          ? formatRelative(r.lastTriggeredAt)
+                          : "Jamais"}
                       </span>
                     </TableCell>
                     <TableCell>
                       <Switch
                         checked={r.active}
-                        aria-label={r.active ? "Désactiver la règle" : "Activer la règle"}
+                        aria-label={
+                          r.active ? "Désactiver la règle" : "Activer la règle"
+                        }
                         onCheckedChange={(active) =>
                           toggle.mutate(
                             { kind: "rule", id: r.id, active },
-                            { onSuccess: () => toast.success(active ? "Règle activée" : "Règle désactivée") },
+                            {
+                              onSuccess: () =>
+                                toast.success(
+                                  active ? "Règle activée" : "Règle désactivée",
+                                ),
+                            },
                           )
                         }
                       />
@@ -858,23 +1223,47 @@ function RuleDialog({
 }) {
   const [form, setForm] = useState<RulePayload | null>(null);
   const save = useSaveRule();
-  const resourceOrganizationId = form?.organizationId ? form.organizationId : organizationId;
+  const resourceOrganizationId = form?.organizationId
+    ? form.organizationId
+    : organizationId;
   const resourcesEnabled = Boolean(resourceOrganizationId);
-  const geofenceEvent = form?.trigger === "geofence_entry" || form?.trigger === "geofence_exit";
-  const needsVehicleTargets = form?.conditions.some((condition) => condition.target?.type === "vehicle") ?? false;
-  const needsFleetTargets = form?.conditions.some((condition) => condition.target?.type === "fleet") ?? false;
+  const geofenceEvent =
+    form?.trigger === "geofence_entry" || form?.trigger === "geofence_exit";
+  const needsVehicleTargets =
+    form?.conditions.some(
+      (condition) => condition.target?.type === "vehicle",
+    ) ?? false;
+  const needsFleetTargets =
+    form?.conditions.some((condition) => condition.target?.type === "fleet") ??
+    false;
   const geofencesQuery = useGeofences(resourceOrganizationId, {
     enabled: open && resourcesEnabled && geofenceEvent,
   });
-  const speedPoliciesQuery = useSpeedPolicies(resourceOrganizationId, {
-    enabled: open && resourcesEnabled && form?.trigger === "overspeed",
+  const sitesQuery = useSites(resourceOrganizationId, {
+    enabled:
+      open &&
+      resourcesEnabled &&
+      (form?.trigger === "site_entry" || form?.trigger === "site_exit"),
   });
   const schedulesQuery = useSchedules(
-    { organizationId: resourceOrganizationId, isActive: true, page: 1, perPage: 100 },
-    { enabled: open && resourcesEnabled && form?.trigger === "schedule_violation" },
+    {
+      organizationId: resourceOrganizationId,
+      isActive: true,
+      page: 1,
+      perPage: 100,
+    },
+    {
+      enabled:
+        open && resourcesEnabled && form?.trigger === "schedule_violation",
+    },
   );
   const vehiclesQuery = useVehicles(
-    { organizationId: resourceOrganizationId, status: "active", page: 1, perPage: 100 },
+    {
+      organizationId: resourceOrganizationId,
+      status: "active",
+      page: 1,
+      perPage: 100,
+    },
     { enabled: open && resourcesEnabled && needsVehicleTargets },
   );
   const fleetsQuery = useVehicleGroups(
@@ -885,13 +1274,37 @@ function RuleDialog({
   useEffect(() => {
     if (!open) return;
     if (rule) {
-      const { id: _i, organization: _o, updatedAt: _u, triggerCount: _t, lastTriggeredAt: _l, ...rest } = rule;
+      const {
+        id: _i,
+        organization: _o,
+        updatedAt: _u,
+        triggerCount: _t,
+        lastTriggeredAt: _l,
+        ...saved
+      } = rule;
+      // Règle d'un événement qui n'est plus configurable : on repart de la première des 7 règles.
+      const legacyTrigger = !isRuleTrigger(saved.trigger);
+      const rest = legacyTrigger
+        ? { ...saved, trigger: "overspeed" as const }
+        : saved;
+      if (legacyTrigger) {
+        toast.warning(
+          "Cet événement n'est plus configurable : choisissez l'une des 7 règles.",
+        );
+      }
       const allowedFields = getRuleFieldsForEvent(rest.trigger);
-      const conditions = rest.conditions
+      const kept = rest.conditions
         .filter((condition) => allowedFields.includes(condition.field))
         .map((condition) => {
-          const normalized = normalizeRuleConditionOperator(condition);
-          if (rest.trigger !== "geofence_exit" || normalized.field !== "zone" || normalized.values?.length) {
+          const normalized = normalizeRuleConditionOperator(
+            condition,
+            rest.trigger,
+          );
+          if (
+            rest.trigger !== "geofence_exit" ||
+            normalized.field !== "zone" ||
+            normalized.values?.length
+          ) {
             return normalized;
           }
           return {
@@ -900,9 +1313,32 @@ function RuleDialog({
             valueLabels: normalized.valueLabel ? [normalized.valueLabel] : [],
           };
         });
-      const actions = normalizeRuleNotificationActions(rest.trigger, rest.actions);
-      if (conditions.length !== rest.conditions.length) {
-        toast.warning("Des conditions incompatibles ont été retirées du formulaire.");
+      const defaultCondition = defaultRuleCondition(rest.trigger);
+      const conditions =
+        kept.length === 0 && defaultCondition ? [defaultCondition] : kept;
+      const formActions = keepRuleFormActions(rest.actions);
+      const actions = normalizeRuleNotificationActions(
+        rest.trigger,
+        formActions.length > 0
+          ? formActions
+          : [
+              {
+                id: localId(),
+                type: "notify",
+                value: "",
+                channels: getRuleNotificationChannels(rest.trigger),
+              },
+            ],
+      );
+      if (!legacyTrigger && kept.length !== rest.conditions.length) {
+        toast.warning(
+          "Des conditions incompatibles ont été retirées du formulaire.",
+        );
+      }
+      if (formActions.length !== rest.actions.length) {
+        toast.warning(
+          "Seules la notification et la coupure moteur sont conservées dans les actions.",
+        );
       }
       setForm({ ...rest, conditions, actions });
     } else {
@@ -911,8 +1347,17 @@ function RuleDialog({
         name: "",
         description: null,
         trigger: "overspeed",
-        conditions: [],
-        actions: [{ id: localId(), type: "alert", value: "medium" }],
+        conditions: [defaultRuleCondition("overspeed")].filter(
+          (condition) => condition !== null,
+        ),
+        actions: [
+          {
+            id: localId(),
+            type: "notify",
+            value: "",
+            channels: getRuleNotificationChannels("overspeed"),
+          },
+        ],
         severity: "medium",
         active: true,
       });
@@ -920,19 +1365,22 @@ function RuleDialog({
   }, [open, rule, organizationId]);
 
   if (!form) return null;
-  const set = <K extends keyof RulePayload>(k: K, v: RulePayload[K]) => setForm((f) => (f ? { ...f, [k]: v } : f));
+  const set = <K extends keyof RulePayload>(k: K, v: RulePayload[K]) =>
+    setForm((f) => (f ? { ...f, [k]: v } : f));
   const fieldsForEvent = getRuleFieldsForEvent(form.trigger);
   const conditionOptionSources: Partial<Record<RuleField, RuleOptionSource>> = {
-    speed_policy: {
-      options: (speedPoliciesQuery.data ?? [])
-        .filter((policy) => policy.active && policy.organizationId === resourceOrganizationId)
-        .map((policy) => ({
-          value: policy.id,
-          label: `${policy.name} · ${policy.limitKph} km/h + ${policy.toleranceKph} km/h · ${policy.minDurationSeconds} s`,
-        })),
-      isLoading: resourcesEnabled && speedPoliciesQuery.isFetching,
-      error: resourcesEnabled ? speedPoliciesQuery.error : null,
-      emptyMessage: resourcesEnabled ? undefined : "Sélectionnez un client pour charger les politiques.",
+    site: {
+      options: (sitesQuery.data ?? [])
+        .filter(
+          (site) =>
+            site.active && site.organizationId === resourceOrganizationId,
+        )
+        .map((site) => ({ value: site.id, label: site.name })),
+      isLoading: resourcesEnabled && sitesQuery.isFetching,
+      error: resourcesEnabled ? sitesQuery.error : null,
+      emptyMessage: resourcesEnabled
+        ? "Aucun point d'intérêt actif : créez-en un dans Zones géographiques."
+        : "Sélectionnez un client pour charger les points d'intérêt.",
     },
     zone: {
       options: (geofencesQuery.data ?? [])
@@ -940,42 +1388,61 @@ function RuleDialog({
           (geofence) =>
             geofence.active &&
             geofence.organizationId === resourceOrganizationId &&
-            (form.trigger === "geofence_exit"
-              ? geofence.alertOnExit
-              : form.trigger === "geofence_entry"
-                ? geofence.alertOnEntry
-                : true),
+            // « égale à » : zones qui surveillent l'événement ; « différente de » : toute zone active.
+            (form.conditions.some(
+              (condition) =>
+                condition.field === "zone" && condition.operator === "neq",
+            ) ||
+              (form.trigger === "geofence_exit"
+                ? geofence.alertOnExit
+                : form.trigger === "geofence_entry"
+                  ? geofence.alertOnEntry
+                  : true)),
         )
         .map((geofence) => ({ value: geofence.id, label: geofence.name })),
       isLoading: resourcesEnabled && geofencesQuery.isFetching,
       error: resourcesEnabled ? geofencesQuery.error : null,
-      emptyMessage: resourcesEnabled ? undefined : "Sélectionnez un client pour charger les zones.",
+      emptyMessage: resourcesEnabled
+        ? undefined
+        : "Sélectionnez un client pour charger les zones.",
     },
     schedule: {
       options: (schedulesQuery.data?.data ?? [])
-        .filter((schedule) => schedule.organizationId === resourceOrganizationId && schedule.isActive)
+        .filter(
+          (schedule) =>
+            schedule.organizationId === resourceOrganizationId &&
+            schedule.isActive,
+        )
         .map((schedule) => ({ value: schedule.id, label: schedule.name })),
       isLoading: resourcesEnabled && schedulesQuery.isFetching,
       error: resourcesEnabled ? schedulesQuery.error : null,
-      emptyMessage: resourcesEnabled ? undefined : "Sélectionnez un client pour charger les calendriers.",
+      emptyMessage: resourcesEnabled
+        ? undefined
+        : "Sélectionnez un client pour charger les calendriers.",
     },
   };
   const vehicles = (vehiclesQuery.data?.data ?? []).filter(
     (vehicle) => vehicle.organizationId === resourceOrganizationId,
   );
-  const fleets = (fleetsQuery.data?.data ?? []).filter((fleet) => fleet.organizationId === resourceOrganizationId);
+  const fleets = (fleetsQuery.data?.data ?? []).filter(
+    (fleet) => fleet.organizationId === resourceOrganizationId,
+  );
 
   const changeTrigger = (trigger: EventType) => {
     const allowedFields = getRuleFieldsForEvent(trigger);
-    const conditions = form.conditions
+    const kept = form.conditions
       .filter((condition) => allowedFields.includes(condition.field))
       .map((condition) => {
-        const normalized = normalizeRuleConditionOperator(condition);
+        const normalized = normalizeRuleConditionOperator(condition, trigger);
         if (normalized.field !== "zone") return normalized;
         if (trigger === "geofence_exit") {
           return {
             ...normalized,
-            values: normalized.values?.length ? normalized.values : normalized.value ? [normalized.value] : [],
+            values: normalized.values?.length
+              ? normalized.values
+              : normalized.value
+                ? [normalized.value]
+                : [],
             valueLabels: normalized.valueLabels?.length
               ? normalized.valueLabels
               : normalized.valueLabel
@@ -991,23 +1458,37 @@ function RuleDialog({
           valueLabels: undefined,
         };
       });
+    const defaultCondition = defaultRuleCondition(trigger);
+    const conditions =
+      kept.length === 0 && defaultCondition ? [defaultCondition] : kept;
     const actions = normalizeRuleNotificationActions(trigger, form.actions);
-    const removedCount = form.conditions.length - conditions.length;
+    // On ne prévient que si une condition renseignée est perdue (la vitesse est fixe : rien n'est perdu).
+    const removedCount = form.conditions.filter(
+      (condition) =>
+        !allowedFields.includes(condition.field) &&
+        ((condition.field !== "speed" && condition.value.trim() !== "") ||
+          (condition.values?.length ?? 0) > 0),
+    ).length;
     setForm({ ...form, trigger, conditions, actions });
     if (removedCount > 0) {
       const message =
         removedCount === 1
-          ? "1 condition incompatible a été retirée."
-          : `${removedCount} conditions incompatibles ont été retirées.`;
+          ? "La condition a été remplacée par celle de la nouvelle règle."
+          : `${removedCount} conditions ont été remplacées par celle de la nouvelle règle.`;
       toast.warning(message);
     }
   };
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !save.isPending && onOpenChange(o)}>
+    <Dialog
+      open={open}
+      onOpenChange={(o) => !save.isPending && onOpenChange(o)}
+    >
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>{rule ? "Modifier la règle" : "Nouvelle règle"}</DialogTitle>
+          <DialogTitle>
+            {rule ? "Modifier la règle" : "Nouvelle règle"}
+          </DialogTitle>
           <DialogDescription>{ruleSentence(form)}</DialogDescription>
         </DialogHeader>
         <FieldGroup className="gap-4">
@@ -1025,11 +1506,18 @@ function RuleDialog({
             )}
             <Field className="gap-1.5">
               <FieldLabel htmlFor="rule-name">Nom</FieldLabel>
-              <Input id="rule-name" value={form.name} onChange={(e) => set("name", e.target.value)} />
+              <Input
+                id="rule-name"
+                value={form.name}
+                onChange={(e) => set("name", e.target.value)}
+              />
             </Field>
             <Field className="gap-1.5">
               <FieldLabel htmlFor="rule-sev">Gravité de la règle</FieldLabel>
-              <Select value={form.severity} onValueChange={(v) => set("severity", v as Severity)}>
+              <Select
+                value={form.severity}
+                onValueChange={(v) => set("severity", v as Severity)}
+              >
                 <SelectTrigger id="rule-sev" className="w-full">
                   <SelectValue />
                 </SelectTrigger>
@@ -1056,19 +1544,28 @@ function RuleDialog({
           </div>
 
           <FieldSet>
-            <FieldLegend variant="label">1. Quand cet événement survient</FieldLegend>
+            <FieldLegend variant="label">
+              1. Quand cet événement survient
+            </FieldLegend>
             {isRulePushOnlyEvent(form.trigger) ? (
               <div className="flex flex-col gap-1">
                 <Badge variant="outline" className="w-fit">
                   {eventTypeLabels[form.trigger]}
                 </Badge>
                 <p className="text-muted-foreground text-xs">
-                  Cet événement est géré dans le code et envoie uniquement des notifications push.
+                  Cet événement est géré dans le code et envoie uniquement des
+                  notifications push.
                 </p>
               </div>
             ) : (
-              <Select value={form.trigger} onValueChange={(v) => changeTrigger(v as EventType)}>
-                <SelectTrigger className="w-full" aria-label="Événement déclencheur">
+              <Select
+                value={form.trigger}
+                onValueChange={(v) => changeTrigger(v as EventType)}
+              >
+                <SelectTrigger
+                  className="w-full"
+                  aria-label="Événement déclencheur"
+                >
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent position="popper" className="max-h-72">
@@ -1085,22 +1582,20 @@ function RuleDialog({
           </FieldSet>
 
           <FieldSet>
-            <FieldLegend variant="label">2. Et que toutes ces conditions sont vraies</FieldLegend>
+            <FieldLegend variant="label">
+              2. Et que toutes ces conditions sont vraies
+            </FieldLegend>
             <p className="text-muted-foreground text-xs">
-              Les critères viennent des réglages correspondant à l’événement. Chaque condition peut viser tous les
-              véhicules, un véhicule ou une flotte.
+              Chaque règle a sa condition (obligatoire). Ajoutez-en d’autres
+              pour viser un véhicule ou une flotte précis ; toutes les
+              conditions doivent être vraies.
             </p>
-            {form.conditions.length === 0 ? (
-              <p className="text-muted-foreground text-sm">
-                Sans condition, la règle s’applique à chaque occurrence de l’événement sélectionné.
-              </p>
-            ) : null}
             {form.conditions.map((c, i) => (
               <div
                 key={c.id}
                 className={cn(
                   "grid min-w-0 grid-cols-1 items-center gap-2 rounded-md border p-3",
-                  hasRuleConditionOperatorChoices(c.field)
+                  hasRuleConditionOperatorChoices(c.field, form.trigger)
                     ? "sm:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1.2fr)_auto]"
                     : "sm:grid-cols-[minmax(0,1.1fr)_minmax(0,1.2fr)_auto]",
                 )}
@@ -1113,12 +1608,21 @@ function RuleDialog({
                       form.conditions.map((x, j) => {
                         if (j !== i) return x;
                         const field = v as RuleField;
-                        const operators = getRuleOperatorsForField(field);
+                        const operators = getRuleOperatorsForField(
+                          field,
+                          form.trigger,
+                        );
                         return {
                           ...x,
                           field,
-                          operator: operators.includes(x.operator) ? x.operator : DEFAULT_RULE_OPERATOR_BY_FIELD[field],
-                          value: "",
+                          operator: operators.includes(x.operator)
+                            ? x.operator
+                            : (operators[0] ??
+                              DEFAULT_RULE_OPERATOR_BY_FIELD[field]),
+                          value:
+                            field === "speed" && form.trigger === "overspeed"
+                              ? String(GENERAL_SPEED_LIMIT_KPH)
+                              : "",
                           values: undefined,
                           valueLabel: undefined,
                           valueLabels: undefined,
@@ -1140,13 +1644,15 @@ function RuleDialog({
                     </SelectGroup>
                   </SelectContent>
                 </Select>
-                {hasRuleConditionOperatorChoices(c.field) ? (
+                {hasRuleConditionOperatorChoices(c.field, form.trigger) ? (
                   <Select
                     value={c.operator}
                     onValueChange={(v) =>
                       set(
                         "conditions",
-                        form.conditions.map((x, j) => (j === i ? { ...x, operator: v as RuleOperator } : x)),
+                        form.conditions.map((x, j) =>
+                          j === i ? { ...x, operator: v as RuleOperator } : x,
+                        ),
                       )
                     }
                   >
@@ -1155,44 +1661,67 @@ function RuleDialog({
                     </SelectTrigger>
                     <SelectContent position="popper">
                       <SelectGroup>
-                        {getRuleOperatorsForField(c.field).map((o) => (
-                          <SelectItem key={o} value={o}>
-                            {OPERATOR_LABELS[o]}
-                          </SelectItem>
-                        ))}
+                        {getRuleOperatorsForField(c.field, form.trigger).map(
+                          (o) => (
+                            <SelectItem key={o} value={o}>
+                              {OPERATOR_LABELS[o]}
+                            </SelectItem>
+                          ),
+                        )}
                       </SelectGroup>
                     </SelectContent>
                   </Select>
                 ) : null}
                 <RuleConditionValue
                   conditionId={c.id}
+                  trigger={form.trigger}
+                  operator={c.operator}
                   field={c.field}
                   value={c.value}
                   values={c.values}
                   valueLabel={c.valueLabel}
                   valueLabels={c.valueLabels}
                   source={conditionOptionSources[c.field]}
-                  multiple={form.trigger === "geofence_exit" && c.field === "zone"}
+                  multiple={
+                    form.trigger === "geofence_exit" && c.field === "zone"
+                  }
                   onChange={(value, valueLabel, values, valueLabels) =>
                     set(
                       "conditions",
-                      form.conditions.map((x, j) => (j === i ? { ...x, value, valueLabel, values, valueLabels } : x)),
+                      form.conditions.map((x, j) =>
+                        j === i
+                          ? { ...x, value, valueLabel, values, valueLabels }
+                          : x,
+                      ),
                     )
                   }
                 />
                 <RuleConditionScope
                   conditionId={c.id}
-                  hasOperatorChoices={hasRuleConditionOperatorChoices(c.field)}
+                  hasOperatorChoices={hasRuleConditionOperatorChoices(
+                    c.field,
+                    form.trigger,
+                  )}
                   target={c.target}
                   vehicles={vehicles}
                   fleets={fleets}
                   resourcesEnabled={resourcesEnabled}
-                  isLoading={c.target?.type === "fleet" ? fleetsQuery.isFetching : vehiclesQuery.isFetching}
-                  error={c.target?.type === "fleet" ? fleetsQuery.error : vehiclesQuery.error}
+                  isLoading={
+                    c.target?.type === "fleet"
+                      ? fleetsQuery.isFetching
+                      : vehiclesQuery.isFetching
+                  }
+                  error={
+                    c.target?.type === "fleet"
+                      ? fleetsQuery.error
+                      : vehiclesQuery.error
+                  }
                   onChange={(target) =>
                     set(
                       "conditions",
-                      form.conditions.map((x, j) => (j === i ? { ...x, target } : x)),
+                      form.conditions.map((x, j) =>
+                        j === i ? { ...x, target } : x,
+                      ),
                     )
                   }
                 />
@@ -1200,6 +1729,7 @@ function RuleDialog({
                   variant="ghost"
                   size="icon"
                   className="justify-self-start sm:justify-self-center"
+                  disabled={form.conditions.length === 1}
                   aria-label="Retirer la condition"
                   onClick={() =>
                     set(
@@ -1218,30 +1748,29 @@ function RuleDialog({
                 size="sm"
                 className="w-fit"
                 onClick={() => {
-                  const field = fieldsForEvent[0];
-                  if (!field) return;
-                  set("conditions", [
-                    ...form.conditions,
-                    {
-                      id: localId(),
-                      field,
-                      operator: DEFAULT_RULE_OPERATOR_BY_FIELD[field],
-                      value: "",
-                      target: { type: "all" },
-                    },
-                  ]);
+                  const condition = defaultRuleCondition(form.trigger);
+                  if (!condition) return;
+                  set("conditions", [...form.conditions, condition]);
                 }}
               >
                 <Plus data-icon="inline-start" />
                 Ajouter une condition
               </Button>
             ) : (
-              <FieldDescription>Aucun réglage configurable n'est disponible pour cet événement.</FieldDescription>
+              <FieldDescription>
+                Aucun réglage configurable n'est disponible pour cet événement.
+              </FieldDescription>
             )}
           </FieldSet>
 
           <FieldSet>
-            <FieldLegend variant="label">3. Alors exécuter ces actions</FieldLegend>
+            <FieldLegend variant="label">
+              3. Alors exécuter ces actions
+            </FieldLegend>
+            <p className="text-muted-foreground text-xs">
+              Une règle envoie une notification (via les canaux sélectionnés) et
+              / ou coupe le moteur.
+            </p>
             {form.actions.map((a, i) => (
               <div
                 key={a.id}
@@ -1259,11 +1788,11 @@ function RuleDialog({
                         return {
                           ...x,
                           type,
-                          channels: type === "notify" ? getRuleNotificationChannels(form.trigger) : undefined,
-                          value:
-                            type === "alert"
-                              ? (SEVERITIES.find((severity) => severity === x.value) ?? form.severity)
-                              : "",
+                          channels:
+                            type === "notify"
+                              ? getRuleNotificationChannels(form.trigger)
+                              : undefined,
+                          value: "",
                         };
                       }),
                     )
@@ -1274,8 +1803,15 @@ function RuleDialog({
                   </SelectTrigger>
                   <SelectContent position="popper">
                     <SelectGroup>
-                      {RULE_ACTION_TYPES.map((t) => (
-                        <SelectItem key={t} value={t}>
+                      {RULE_FORM_ACTION_TYPES.map((t) => (
+                        <SelectItem
+                          key={t}
+                          value={t}
+                          disabled={
+                            t !== a.type &&
+                            form.actions.some((other) => other.type === t)
+                          }
+                        >
                           {ACTION_LABELS[t].label}
                         </SelectItem>
                       ))}
@@ -1289,7 +1825,9 @@ function RuleDialog({
                     onChange={(value) =>
                       set(
                         "actions",
-                        form.actions.map((x, j) => (j === i ? { ...x, value } : x)),
+                        form.actions.map((x, j) =>
+                          j === i ? { ...x, value } : x,
+                        ),
                       )
                     }
                   />
@@ -1300,7 +1838,9 @@ function RuleDialog({
                       onChange={(channels) =>
                         set(
                           "actions",
-                          form.actions.map((x, j) => (j === i ? { ...x, channels } : x)),
+                          form.actions.map((x, j) =>
+                            j === i ? { ...x, channels } : x,
+                          ),
                         )
                       }
                     />
@@ -1327,37 +1867,56 @@ function RuleDialog({
               variant="outline"
               size="sm"
               className="w-fit"
-              onClick={() =>
+              disabled={RULE_FORM_ACTION_TYPES.every((type) =>
+                form.actions.some((action) => action.type === type),
+              )}
+              onClick={() => {
+                const type = RULE_FORM_ACTION_TYPES.find(
+                  (t) => !form.actions.some((action) => action.type === t),
+                );
+                if (!type) return;
                 set("actions", [
                   ...form.actions,
-                  {
-                    id: localId(),
-                    type: "alert",
-                    value: form.severity,
-                  },
-                ])
-              }
+                  type === "notify"
+                    ? {
+                        id: localId(),
+                        type,
+                        value: "",
+                        channels: getRuleNotificationChannels(form.trigger),
+                      }
+                    : { id: localId(), type, value: "" },
+                ]);
+              }}
             >
               <Plus data-icon="inline-start" />
               Ajouter une action
             </Button>
             {form.actions.some((a) => a.type === "command") ? (
               <p className="text-amber-600 text-xs dark:text-amber-400">
-                Une commande boîtier passe par les contrôles des commandes sensibles : identité, droits, souscription,
-                compatibilité matérielle, confirmation et traçabilité.
+                Une commande boîtier passe par les contrôles des commandes
+                sensibles : identité, droits, souscription, compatibilité
+                matérielle, confirmation et traçabilité.
               </p>
             ) : null}
           </FieldSet>
 
           <Field orientation="horizontal">
-            <Switch id="rule-active" checked={form.active} onCheckedChange={(v) => set("active", v)} />
+            <Switch
+              id="rule-active"
+              checked={form.active}
+              onCheckedChange={(v) => set("active", v)}
+            />
             <FieldLabel htmlFor="rule-active" className="font-normal">
               Règle active
             </FieldLabel>
           </Field>
         </FieldGroup>
         <DialogFooter>
-          <Button variant="outline" disabled={save.isPending} onClick={() => onOpenChange(false)}>
+          <Button
+            variant="outline"
+            disabled={save.isPending}
+            onClick={() => onOpenChange(false)}
+          >
             Annuler
           </Button>
           <Button
@@ -1367,10 +1926,15 @@ function RuleDialog({
                 { payload: form, id: rule?.id },
                 {
                   onSuccess: () => {
-                    toast.success("Règle enregistrée", { description: form.name });
+                    toast.success("Règle enregistrée", {
+                      description: form.name,
+                    });
                     onOpenChange(false);
                   },
-                  onError: (e) => toast.error("Enregistrement impossible", { description: getErrorMessage(e) }),
+                  onError: (e) =>
+                    toast.error("Enregistrement impossible", {
+                      description: getErrorMessage(e),
+                    }),
                 },
               )
             }

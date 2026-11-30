@@ -5,6 +5,8 @@ import type {
   GeofencePayload,
   Rule,
   RulePayload,
+  Site,
+  SitePayload,
   SpeedPolicy,
   SpeedPolicyPayload,
 } from "@/types/client-rules";
@@ -16,8 +18,9 @@ import type {
  * L'API applique les règles de la maquette : cercle ≥ 50 m, polygone ≥ 3
  * sommets, références actives et du même client, au moins une action…
  * Aucune suppression : on active / désactive (`/:id/toggle`).
+ * Sites (points d'intérêt) : `/admin/sites`, même fonctionnement que les zones.
  */
-const PATHS = { geofence: "/geofences", speed: "/speed-policies", rule: "/rules" } as const;
+const PATHS = { geofence: "/geofences", site: "/sites", speed: "/speed-policies", rule: "/rules" } as const;
 
 async function list<T>(path: string, organizationId?: string): Promise<T[]> {
   const { data } = await api.get<ApiResponse<T[]>>(adminPath(path), {
@@ -37,6 +40,10 @@ export const clientRulesService = {
   // ── Zones ──────────────────────────────────────────────────────────────────
   listGeofences: (organizationId?: string) => list<Geofence>(PATHS.geofence, organizationId),
   saveGeofence: (payload: GeofencePayload, id?: string) => save<Geofence>(PATHS.geofence, payload, id),
+
+  // ── Sites (points d'intérêt) ───────────────────────────────────────────────
+  listSites: (organizationId?: string) => list<Site>(PATHS.site, organizationId),
+  saveSite: (payload: SitePayload, id?: string) => save<Site>(PATHS.site, payload, id),
 
   // ── Vitesse ────────────────────────────────────────────────────────────────
   listSpeedPolicies: (organizationId?: string) => list<SpeedPolicy>(PATHS.speed, organizationId),

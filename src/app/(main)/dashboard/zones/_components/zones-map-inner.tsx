@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 
-import type { LatLngBoundsExpression } from "leaflet";
+import { divIcon, type LatLngBoundsExpression } from "leaflet";
 import {
   Circle,
   CircleMarker,
@@ -34,8 +34,22 @@ export interface MapZone {
   active: boolean;
 }
 
+/** Site (point d'intérêt) : un point et son rayon de détection. */
+export interface MapSite {
+  id: string;
+  name: string;
+  position: LatLng;
+  radiusM: number;
+  color: string;
+  active: boolean;
+}
+
 export interface ZonesMapProps {
   zones: MapZone[];
+  /** Points d'intérêt du client. */
+  sites?: MapSite[];
+  /** Point d'intérêt en cours de placement (clic sur la carte). */
+  siteDraft?: { name: string; position: LatLng | null } | null;
   /** Zone en cours de dessin (affichée en pointillés). */
   draft?: MapZone | null;
   /** Clic sur la carte en mode dessin. */
@@ -64,11 +78,13 @@ function ClickCapture({ onPick }: { onPick?: (p: LatLng) => void }) {
 /** Recentre la carte sur les zones affichées (ou sur la zone sélectionnée). */
 function FitBounds({
   zones,
+  sites,
   vehicles,
   selectedId,
   searchLocation,
 }: {
   zones: MapZone[];
+  sites: MapSite[];
   vehicles: VehicleDetail[];
   selectedId?: string | null;
   searchLocation?: PlaceSearchResult | null;
@@ -92,6 +108,9 @@ function FitBounds({
     const pts = target.flatMap((z) =>
       z.shape === "circle" && z.center ? [z.center] : z.points,
     );
+    for (const site of sites) {
+      if (!selectedId || site.id === selectedId) pts.push(site.position);
+    }
     // Sans zone sélectionnée, les véhicules affichés comptent aussi dans le cadrage.
     if (!selectedId) {
       for (const v of vehiclesRef.current) {
@@ -107,7 +126,7 @@ function FitBounds({
       (p) => [p.lat, p.lng] as [number, number],
     );
     map.fitBounds(bounds, { padding: [40, 40], maxZoom: 15 });
-  }, [map, zones, vehicleKey, selectedId, searchLocation]);
+  }, [map, zones, sites, vehicleKey, selectedId, searchLocation]);
   return null;
 }
 
@@ -194,8 +213,59 @@ function Shape({
   return null;
 }
 
+/** Épingle d'un point d'intérêt (même pictogramme que le bouton « Nouveau point d'intérêt »). */
+function siteIcon(color: string, muted: boolean, selected: boolean) {
+  const size = selected ? 34 : 28;
+  return divIcon({
+    className: "",
+    iconSize: [size, size],
+    iconAnchor: [size / 2, size],
+    tooltipAnchor: [0, -size],
+    html: `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="${color}" fill-opacity="${muted ? 0.45 : 1}" stroke="#fff" stroke-width="1.5" stroke-linejoin="round" style="filter:drop-shadow(0 1px 2px rgb(0 0 0 / .45))"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3" fill="#fff" fill-opacity="1"/></svg>`,
+  });
+}
+
+function SiteMarker({
+  site,
+  selected,
+  onSelect,
+}: {
+  site: MapSite;
+  selected: boolean;
+  onSelect?: (id: string) => void;
+}) {
+  return (
+    <>
+      <Circle
+        center={[site.position.lat, site.position.lng]}
+        radius={site.radiusM}
+        interactive={false}
+        pathOptions={{
+          color: site.color,
+          weight: 1,
+          dashArray: "4 4",
+          fillOpacity: site.active ? 0.08 : 0.03,
+          opacity: site.active ? 0.8 : 0.4,
+        }}
+      />
+      <Marker
+        position={[site.position.lat, site.position.lng]}
+        icon={siteIcon(site.color, !site.active, selected)}
+        title={site.name}
+        eventHandlers={
+          onSelect ? { click: () => onSelect(site.id) } : undefined
+        }
+      >
+        <Tooltip>{site.name}</Tooltip>
+      </Marker>
+    </>
+  );
+}
+
 export default function ZonesMapInner({
   zones,
+  sites = [],
+  siteDraft,
   draft,
   onPick,
   selectedId,
@@ -216,9 +286,10 @@ export default function ZonesMapInner({
         className="dark:brightness-90 dark:contrast-90 dark:hue-rotate-180 dark:invert"
       />
       <ClickCapture onPick={onPick} />
-      {draft ? null : (
+      {draft || siteDraft ? null : (
         <FitBounds
           zones={zones}
+          sites={sites}
           vehicles={vehicles}
           selectedId={selectedId}
           searchLocation={searchLocation}
@@ -228,6 +299,26 @@ export default function ZonesMapInner({
       {zones.map((z) => (
         <Shape key={z.id} zone={z} onSelect={onSelect} />
       ))}
+      {sites.map((site) => (
+        <SiteMarker
+          key={site.id}
+          site={site}
+          selected={selectedId === site.id}
+          onSelect={onSelect}
+        />
+      ))}
+      {siteDraft?.position ? (
+        <Marker
+          position={[siteDraft.position.lat, siteDraft.position.lng]}
+          icon={siteIcon("#0e508d", false, true)}
+          interactive={false}
+          keyboard={false}
+        >
+          <Tooltip permanent direction="top">
+            {siteDraft.name || "Nouveau point d'intérêt"}
+          </Tooltip>
+        </Marker>
+      ) : null}
       {vehicles.map((v) => (
         <VehicleMarker key={v.id} vehicle={v} />
       ))}

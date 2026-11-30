@@ -2,9 +2,12 @@
 
 import { type FormEvent, useState } from "react";
 
+import { cn } from "cn";
+
 import {
   Circle,
   Hexagon,
+  MapPin,
   MapPinned,
   Pencil,
   Plus,
@@ -43,11 +46,14 @@ import {
 } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { OrganizationFilter, OrganizationSelect } from "@/features/common/organization/organization-select";
 import {
   useGeofences,
   useSaveGeofence,
+  useSaveSite,
+  useSites,
   useToggleClientRule,
 } from "@/hooks/api/use-client-rules";
 import { useVehicleGroups } from "@/hooks/api/use-groups";
@@ -56,6 +62,8 @@ import type {
   Geofence,
   GeofencePayload,
   GeofenceShape,
+  Site,
+  SitePayload,
 } from "@/types/client-rules";
 import type { PlaceSearchResult } from "@/types/geocoding";
 
@@ -94,6 +102,17 @@ const emptyDraft = (organizationId: string): GeofencePayload => ({
   color: "#2563eb",
   active: true,
 });
+
+const emptySiteDraft = (organizationId: string): SitePayload => ({
+  organizationId,
+  name: "",
+  description: null,
+  position: null,
+  active: true,
+});
+
+/** Liste affichée à droite de la carte. */
+type ZonesPanel = "zones" | "sites";
 
 function isPlaceSearchResult(value: unknown): value is PlaceSearchResult {
   return (
@@ -137,6 +156,7 @@ export function Zones({
   const [filterFleet, setFilterFleet] = useState<string | undefined>();
   const organizationId = scoped ?? filterOrg;
   const zones = useGeofences(organizationId);
+  const sites = useSites(organizationId);
   // Tri par client puis par flotte, comme la supervision : la flotte choisit les véhicules affichés sur la carte.
   const fleets = useVehicleGroups(
     { organizationId, perPage: 100 },
@@ -146,7 +166,13 @@ export function Zones({
   const zoneVehicles = useZoneVehicles(organizationId, filterFleet);
   const placedVehicles = zoneVehicles.vehicles.filter((v) => v.lastPosition);
   const save = useSaveGeofence();
+  const saveSite = useSaveSite();
   const toggle = useToggleClientRule();
+  const [panel, setPanel] = useState<ZonesPanel>("zones");
+  const [siteDraft, setSiteDraft] = useState<{
+    payload: SitePayload;
+    id?: string;
+  } | null>(null);
   const [draft, setDraft] = useState<{
     payload: GeofencePayload;
     id?: string;
@@ -161,7 +187,9 @@ export function Zones({
   const [mapPlace, setMapPlace] = useState<PlaceSearchResult | null>(null);
 
   const rows = zones.data ?? [];
+  const siteRows = sites.data ?? [];
   const p = draft?.payload;
+  const sp = siteDraft?.payload;
   async function searchPlace(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const query = placeQuery.trim();
@@ -211,8 +239,69 @@ export function Zones({
   const set = <K extends keyof GeofencePayload>(k: K, v: GeofencePayload[K]) =>
     setDraft((d) => (d ? { ...d, payload: { ...d.payload, [k]: v } } : d));
 
+  function setSite<K extends keyof SitePayload>(k: K, v: SitePayload[K]) {
+    setSiteDraft((d) =>
+      d ? { ...d, payload: { ...d.payload, [k]: v } } : d,
+    );
+  }
+
+  /** Nouveau point d'intérêt : ferme le formulaire de zone et affiche la liste des points. */
+  function newSite() {
+    setDraft(null);
+    setPanel("sites");
+    setSelectedId(null);
+    setSiteDraft({ payload: emptySiteDraft(organizationId ?? "") });
+  }
+
+  function newZone() {
+    setSiteDraft(null);
+    setPanel("zones");
+    const payload = emptyDraft(organizationId ?? "");
+    setRadiusInput(String(payload.radiusM ?? ""));
+    setDraft({ payload });
+  }
+
+  function editSite(site: Site) {
+    setDraft(null);
+    setSiteDraft({
+      id: site.id,
+      payload: {
+        organizationId: site.organizationId,
+        name: site.name,
+        description: site.description,
+        position: site.position,
+        active: site.active,
+      },
+    });
+    setSelectedId(site.id);
+    setMapPlace(null);
+  }
+
+  function submitSite() {
+    if (!siteDraft) return;
+    saveSite.mutate(
+      { payload: siteDraft.payload, id: siteDraft.id },
+      {
+        onSuccess: (site) => {
+          toast.success(
+            siteDraft.id ? "Point d'intérêt modifié" : "Point d'intérêt créé",
+            { description: site.name },
+          );
+          setSiteDraft(null);
+          setPanel("sites");
+          setSelectedId(site.id);
+        },
+        onError: (e) =>
+          toast.error("Enregistrement impossible", {
+            description: getErrorMessage(e),
+          }),
+      },
+    );
+  }
+
   function edit(z: Geofence) {
     const { id, organization: _o, updatedAt: _u, ...payload } = z;
+    setSiteDraft(null);
     setDraft({ payload, id });
     setRadiusInput(String(payload.radiusM ?? ""));
     setSelectedId(id);
@@ -294,13 +383,11 @@ export function Zones({
                 }}
               />
               {fleetFilter}
-              <Button
-                onClick={() => {
-                  const payload = emptyDraft(organizationId ?? "");
-                  setRadiusInput(String(payload.radiusM ?? ""));
-                  setDraft({ payload });
-                }}
-              >
+              <Button variant="outline" onClick={newSite}>
+                <MapPin data-icon="inline-start" />
+                Nouveau point d’intérêt
+              </Button>
+              <Button onClick={newZone}>
                 <Plus data-icon="inline-start" />
                 Nouvelle zone
               </Button>
@@ -311,13 +398,11 @@ export function Zones({
       {scoped ? (
         <div className="flex flex-wrap items-center justify-end gap-2">
           {fleetFilter}
-          <Button
-            onClick={() => {
-              const payload = emptyDraft(scoped);
-              setRadiusInput(String(payload.radiusM ?? ""));
-              setDraft({ payload });
-            }}
-          >
+          <Button variant="outline" onClick={newSite}>
+            <MapPin data-icon="inline-start" />
+            Nouveau point d’intérêt
+          </Button>
+          <Button onClick={newZone}>
             <Plus data-icon="inline-start" />
             Nouvelle zone
           </Button>
@@ -325,10 +410,11 @@ export function Zones({
       ) : null}
       <Alert>
         <MapPinned />
-        <AlertTitle>Zones enregistrées</AlertTitle>
+        <AlertTitle>Zones et points d’intérêt enregistrés</AlertTitle>
         <AlertDescription>
-          Les zones sont stockées par l'API ; la détection d'entrée / sortie sur
-          les positions GPS sera branchée avec l'évaluation des règles.
+          Les zones et les points d’intérêt sont stockés par l'API ; la
+          détection d'entrée / sortie sur les positions GPS sera branchée avec
+          l'évaluation des règles.
         </AlertDescription>
       </Alert>
 
@@ -413,6 +499,8 @@ export function Zones({
           <div className="h-[480px] xl:h-[620px]">
             <ZonesMap
               zones={rows}
+              sites={siteRows}
+              siteDraft={sp ? { name: sp.name, position: sp.position } : null}
               vehicles={placedVehicles}
               searchLocation={mapPlace}
               draft={
@@ -435,6 +523,10 @@ export function Zones({
                 setMapPlace(null);
               }}
               onPick={(pt) => {
+                if (siteDraft) {
+                  setSite("position", pt);
+                  return;
+                }
                 if (!draft) return;
                 if (draft.payload.shape === "circle") set("center", pt);
                 else set("points", [...draft.payload.points, pt]);
@@ -443,6 +535,91 @@ export function Zones({
           </div>
         </Card>
 
+        {siteDraft && sp ? (
+          <Card>
+            <CardHeader>
+              <CardTitle>
+                {siteDraft.id
+                  ? "Modifier le point d’intérêt"
+                  : "Nouveau point d’intérêt"}
+              </CardTitle>
+              <CardDescription>
+                Cliquez sur la carte pour placer ou déplacer le point.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <FieldGroup className="gap-4">
+                {scoped ? null : (
+                  <Field className="gap-1.5">
+                    <FieldLabel htmlFor="poi-org">Client</FieldLabel>
+                    <OrganizationSelect
+                      id="poi-org"
+                      className="w-full"
+                      value={sp.organizationId || undefined}
+                      onChange={(id) => setSite("organizationId", id ?? "")}
+                    />
+                  </Field>
+                )}
+                <Field className="gap-1.5">
+                  <FieldLabel htmlFor="poi-name">Nom</FieldLabel>
+                  <Input
+                    id="poi-name"
+                    value={sp.name}
+                    maxLength={120}
+                    onChange={(e) => setSite("name", e.target.value)}
+                  />
+                </Field>
+                <Field className="gap-1.5">
+                  <FieldLabel htmlFor="poi-description">
+                    Description (facultative)
+                  </FieldLabel>
+                  <Textarea
+                    id="poi-description"
+                    rows={3}
+                    maxLength={1000}
+                    value={sp.description ?? ""}
+                    onChange={(e) =>
+                      setSite("description", e.target.value || null)
+                    }
+                  />
+                </Field>
+                <Field className="gap-1.5">
+                  <FieldLabel>Emplacement sur la carte</FieldLabel>
+                  <FieldDescription role="status">
+                    {sp.position
+                      ? `Point placé : ${sp.position.lat}, ${sp.position.lng}. Cliquez ailleurs pour le déplacer.`
+                      : "Aucun emplacement choisi. Cliquez sur la carte."}
+                  </FieldDescription>
+                </Field>
+                <div className="flex gap-2">
+                  <Button
+                    variant="outline"
+                    disabled={saveSite.isPending}
+                    onClick={() => setSiteDraft(null)}
+                  >
+                    <X data-icon="inline-start" />
+                    Annuler
+                  </Button>
+                  <Button
+                    disabled={
+                      saveSite.isPending ||
+                      !sp.name.trim() ||
+                      !sp.position ||
+                      (!scoped && !sp.organizationId)
+                    }
+                    onClick={submitSite}
+                  >
+                    {saveSite.isPending ? (
+                      <Spinner data-icon="inline-start" />
+                    ) : null}
+                    Enregistrer
+                  </Button>
+                </div>
+              </FieldGroup>
+            </CardContent>
+          </Card>
+        ) : (
+          <>
         {draft && p ? (
           <Card>
             <CardHeader>
@@ -633,10 +810,56 @@ export function Zones({
           </Card>
         ) : (
           <Card>
-            <CardHeader>
-              <CardTitle>Zones ({rows.length})</CardTitle>
+            <CardHeader className="gap-3">
+              <CardTitle>
+                {panel === "zones"
+                  ? `Zones (${rows.length})`
+                  : `Points d’intérêt (${siteRows.length})`}
+              </CardTitle>
+              <fieldset
+                className="grid grid-cols-2 gap-2"
+                aria-label="Liste affichée"
+              >
+                {(
+                  [
+                    ["zones", "Zones"],
+                    ["sites", "Points d’intérêt"],
+                  ] as const
+                ).map(([value, label]) => (
+                  <Button
+                    key={value}
+                    type="button"
+                    variant="outline"
+                    aria-pressed={panel === value}
+                    className={cn(
+                      panel === value &&
+                        "border-sidebar bg-sidebar text-sidebar-foreground hover:bg-sidebar/90 hover:text-sidebar-foreground",
+                    )}
+                    onClick={() => {
+                      setPanel(value);
+                      setSelectedId(null);
+                    }}
+                  >
+                    {label}
+                  </Button>
+                ))}
+              </fieldset>
             </CardHeader>
             <CardContent className="px-0">
+              {panel === "sites" ? (
+                <SiteList
+                  query={sites}
+                  rows={siteRows}
+                  scoped={Boolean(scoped)}
+                  selectedId={selectedId}
+                  onSelect={setSelectedId}
+                  onEdit={editSite}
+                  onToggle={(site, active) =>
+                    toggle.mutate({ kind: "site", id: site.id, active })
+                  }
+                />
+              ) : (
+                <>
               {zones.isPending ? (
                 <LoadingRows rows={4} />
               ) : zones.isError ? (
@@ -703,10 +926,105 @@ export function Zones({
                   ))}
                 </ul>
               )}
+                </>
+              )}
             </CardContent>
           </Card>
         )}
+          </>
+        )}
       </div>
     </div>
+  );
+}
+
+/** Liste des points d'intérêt (même présentation que les zones). */
+function SiteList({
+  query,
+  rows,
+  scoped,
+  selectedId,
+  onSelect,
+  onEdit,
+  onToggle,
+}: {
+  query: ReturnType<typeof useSites>;
+  rows: Site[];
+  scoped: boolean;
+  selectedId: string | null;
+  onSelect: (id: string) => void;
+  onEdit: (site: Site) => void;
+  onToggle: (site: Site, active: boolean) => void;
+}) {
+  if (query.isPending) return <LoadingRows rows={4} />;
+  if (query.isError) {
+    return (
+      <div className="px-4">
+        <ErrorState error={query.error} onRetry={() => query.refetch()} />
+      </div>
+    );
+  }
+  if (rows.length === 0) {
+    return (
+      <div className="px-4">
+        <EmptyState
+          icon={<MapPin />}
+          title="Aucun point d’intérêt"
+          description="Ajoutez un point puis cliquez sur la carte pour le positionner."
+        />
+      </div>
+    );
+  }
+  return (
+    <ul className="flex flex-col divide-y">
+      {rows.map((site) => (
+        <li
+          key={site.id}
+          className={cn(
+            "flex items-center gap-3 px-4 py-2.5",
+            selectedId === site.id && "bg-muted/50",
+          )}
+        >
+          <MapPin
+            className="size-4 shrink-0"
+            style={{ color: site.color }}
+            aria-hidden
+          />
+          <button
+            type="button"
+            className="min-w-0 flex-1 text-left"
+            onClick={() => onSelect(site.id)}
+          >
+            <p className="truncate font-medium text-sm">{site.name}</p>
+            <p className="truncate text-muted-foreground text-xs">
+              {site.description ??
+                `${site.position.lat.toFixed(5)}, ${site.position.lng.toFixed(5)}`}{" "}
+              · rayon {site.radiusM} m
+              {scoped ? "" : ` · ${site.organization.name}`}
+            </p>
+          </button>
+          {site.active ? null : (
+            <StatusBadge tone="neutral">Inactif</StatusBadge>
+          )}
+          <Switch
+            checked={site.active}
+            aria-label={
+              site.active
+                ? "Désactiver le point d’intérêt"
+                : "Activer le point d’intérêt"
+            }
+            onCheckedChange={(active) => onToggle(site, active)}
+          />
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={`Modifier ${site.name}`}
+            onClick={() => onEdit(site)}
+          >
+            <Pencil />
+          </Button>
+        </li>
+      ))}
+    </ul>
   );
 }
