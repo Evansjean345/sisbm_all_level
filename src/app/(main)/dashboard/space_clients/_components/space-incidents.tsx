@@ -221,7 +221,13 @@ export function SpaceIncidents({ organizationId }: { organizationId: string }) {
                         <TableRow key={i.id}>
                           <TableCell className="min-w-56 max-w-md whitespace-normal">
                             <div className="flex flex-col gap-0.5">
-                              <span className="font-medium">{i.title}</span>
+                              <Link
+                                href={`/dashboard/incidents/${i.id}`}
+                                prefetch={false}
+                                className="font-medium hover:underline"
+                              >
+                                {i.title}
+                              </Link>
                               <span className="text-muted-foreground text-xs">
                                 <span className="font-mono">{i.reference}</span>
                                 {i.vehicle ? (

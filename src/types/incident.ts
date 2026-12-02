@@ -75,6 +75,8 @@ export interface Incident {
   resolvedAt: string | null;
   closedAt: string | null;
   resolution: string | null;
+  /** Dossier déclaré pour le compte du client (espace client) : nature du constat et déclarant. */
+  declaration: IncidentDeclaration | null;
 }
 
 export interface IncidentListParams {
@@ -83,6 +85,8 @@ export interface IncidentListParams {
   severity?: IncidentSeverity;
   category?: IncidentCategory;
   search?: string;
+  /** `true` : déclarations faites pour le client ; `false` : les autres dossiers. */
+  declared?: boolean;
   page?: number;
   perPage?: number;
 }
@@ -103,7 +107,71 @@ export interface CreateIncidentPayload {
   occurredAt?: string;
 }
 
+export const INCIDENT_NOTE_MAX_LENGTH = 2000;
+
+/** Suivi du dossier (GET /admin/incidents/:id/timeline). */
+export type IncidentTimelineKind = "comment" | "status_change" | "assignment" | "attachment" | "system";
+
+export interface IncidentTimelineEntry {
+  id: string;
+  kind: IncidentTimelineKind;
+  content: string | null;
+  author: { id: string; fullName: string } | null;
+  metadata: Record<string, unknown>;
+  createdAt: string;
+}
+
 export interface ChangeIncidentStatusPayload {
   status: IncidentStatus;
   resolution?: string | null;
 }
+
+/**
+ * Déclaration pour le compte d'un client — POST /admin/incidents/declarations.
+ *
+ * Le client décrit ce qu'il observe, pas la cause technique : l'API déduit de
+ * la nature du constat le titre, la catégorie et la gravité du dossier.
+ */
+export const INCIDENT_DECLARATION_NATURES = [
+  { value: "vehicle_not_visible", label: "Véhicule non visible sur la carte" },
+  { value: "data_not_updated", label: "Informations du véhicule non actualisées" },
+  { value: "incorrect_position", label: "Position affichée incorrecte" },
+  { value: "remote_command_failed", label: "Commande à distance sans effet" },
+  { value: "starting_difficulty", label: "Difficulté de démarrage après une commande" },
+  { value: "possible_damage", label: "Véhicule ou équipement apparemment endommagé" },
+  { value: "other", label: "Autre problème" },
+] as const;
+export type IncidentDeclarationNature = (typeof INCIDENT_DECLARATION_NATURES)[number]["value"];
+
+export const INCIDENT_DECLARATION_REPORTER_NAME_MAX_LENGTH = 120;
+export const INCIDENT_DECLARATION_REPORTER_CONTACT_MAX_LENGTH = 160;
+export const INCIDENT_DESCRIPTION_MAX_LENGTH = 2000;
+
+export function declarationNatureLabel(nature: IncidentDeclarationNature): string {
+  return INCIDENT_DECLARATION_NATURES.find((n) => n.value === nature)?.label ?? "Autre problème";
+}
+
+export interface IncidentDeclaration {
+  nature: IncidentDeclarationNature;
+  reporterName: string;
+  reporterContact: string;
+}
+
+export interface DeclareIncidentPayload {
+  organizationId: string;
+  vehicleId: string;
+  /** ISO 8601, pas dans le futur. */
+  occurredAt: string;
+  nature: IncidentDeclarationNature;
+  description: string;
+  reporterName: string;
+  reporterContact: string;
+}
+
+/** Statut de suivi vu par le client : l'analyse interne reste réservée à SISBM. */
+export const incidentClientStatusMeta: Record<IncidentStatus, { label: string; tone: StatusTone }> = {
+  open: { label: "En cours d’analyse", tone: "info" },
+  in_progress: { label: "En cours de traitement", tone: "warning" },
+  resolved: { label: "Traité", tone: "success" },
+  closed: { label: "Traité", tone: "success" },
+};

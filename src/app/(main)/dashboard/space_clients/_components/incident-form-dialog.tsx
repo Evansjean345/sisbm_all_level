@@ -17,12 +17,14 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { OrganizationSelect } from "@/features/common/organization/organization-select";
 import { DriverVehicleSelect } from "@/features/driver/driver-selects";
 import { useCreateIncident } from "@/hooks/api/use-incidents";
 import { getErrorMessage } from "@/lib/axios";
 import {
   INCIDENT_CATEGORIES,
   INCIDENT_SEVERITIES,
+  type Incident,
   type IncidentCategory,
   type IncidentSeverity,
   incidentCategoryLabels,
@@ -55,24 +57,34 @@ const vide = (): Draft => ({
   occurredAt: maintenantLocal(),
 });
 
-/** Ouvrir un dossier d'incident pour l'organisation de l'espace. */
+/**
+ * Ouvrir un dossier d'incident.
+ *  - depuis l'espace client : `organizationId` fixé (l'organisation de l'espace) ;
+ *  - depuis la gestion des incidents : pas d'`organizationId`, le super administrateur choisit le client.
+ */
 export function IncidentFormDialog({
-  organizationId,
+  organizationId: organisationFixee,
   open,
   onOpenChange,
+  onCreated,
 }: {
-  organizationId: string;
+  organizationId?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Appelé avec le dossier créé (ex. : ouvrir sa fiche). */
+  onCreated?: (incident: Incident) => void;
 }) {
   const create = useCreateIncident();
   const [draft, setDraft] = useState<Draft>(vide);
   const [submitted, setSubmitted] = useState(false);
+  const [organisationChoisie, setOrganisationChoisie] = useState<string | undefined>(undefined);
+  const organizationId = organisationFixee ?? organisationChoisie;
 
   useEffect(() => {
     if (open) {
       setDraft(vide());
       setSubmitted(false);
+      setOrganisationChoisie(undefined);
     }
   }, [open]);
 
@@ -82,7 +94,7 @@ export function IncidentFormDialog({
   function submit(e: React.FormEvent) {
     e.preventDefault();
     setSubmitted(true);
-    if (titreInvalide) return;
+    if (titreInvalide || !organizationId) return;
     create.mutate(
       {
         organizationId,
@@ -97,6 +109,7 @@ export function IncidentFormDialog({
         onSuccess: (incident) => {
           toast.success("Incident ouvert", { description: `${incident.reference} — ${incident.title}` });
           onOpenChange(false);
+          onCreated?.(incident);
         },
         onError: (error) => toast.error("Ouverture impossible", { description: getErrorMessage(error) }),
       },
@@ -114,6 +127,23 @@ export function IncidentFormDialog({
         </DialogHeader>
         <form id="incident-form" noValidate onSubmit={submit}>
           <FieldGroup className="gap-4">
+            {organisationFixee ? null : (
+              <Field className="gap-1.5" data-invalid={submitted && !organizationId}>
+                <FieldLabel htmlFor="incident-organization">Client</FieldLabel>
+                <OrganizationSelect
+                  id="incident-organization"
+                  value={organisationChoisie}
+                  invalid={submitted && !organizationId}
+                  onChange={(id) => {
+                    setOrganisationChoisie(id);
+                    set("vehicleId", null);
+                  }}
+                />
+                {submitted && !organizationId ? (
+                  <FieldDescription className="text-destructive">Choisissez le client concerné.</FieldDescription>
+                ) : null}
+              </Field>
+            )}
             <Field className="gap-1.5" data-invalid={submitted && titreInvalide}>
               <FieldLabel htmlFor="incident-title">Titre</FieldLabel>
               <Input
@@ -169,7 +199,8 @@ export function IncidentFormDialog({
                 <FieldLabel htmlFor="incident-vehicle">Véhicule</FieldLabel>
                 <DriverVehicleSelect
                   id="incident-vehicle"
-                  organizationId={organizationId}
+                  organizationId={organizationId ?? null}
+                  disabled={!organizationId}
                   value={draft.vehicleId}
                   onChange={(id) => set("vehicleId", id)}
                 />
