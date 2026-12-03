@@ -129,3 +129,34 @@ export interface EventCatalogueFamily {
   label: string;
   events: EventDefinition[];
 }
+
+/** GET /admin/events — journal des événements (`incidentId` : ceux absorbés par les alertes d'un dossier). */
+export interface EventRecord {
+  id: string;
+  organizationId: string;
+  type: string;
+  family: EventFamily;
+  label: string;
+  severity: EventSeverity;
+  vehicle: { id: string; registration: string } | null;
+  occurredAt: string;
+  receivedAt: string;
+  location: LatLng | null;
+  speedKph: number | null;
+  thresholdValue: number | null;
+  actualValue: number | null;
+}
+
+export interface EventListParams {
+  organizationId?: string;
+  family?: EventFamily;
+  vehicleId?: string;
+  incidentId?: string;
+  page?: number;
+  perPage?: number;
+}
+
+export interface EventList {
+  data: EventRecord[];
+  meta: { total: number; page: number; perPage: number; counts: Record<EventFamily, number> };
+}

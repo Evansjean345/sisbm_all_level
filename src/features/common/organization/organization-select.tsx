@@ -111,9 +111,12 @@ export function OrganizationCell({ organization }: { organization?: { name: stri
 export function OrganizationFilter({
   value,
   onChange,
+  className = "w-auto min-w-52",
 }: {
   value: string | undefined;
   onChange: (organizationId: string | undefined) => void;
+  /** Largeur dans la barre d'outils (par défaut : ajustée au contenu). */
+  className?: string;
 }) {
   return (
     <OrganizationSelect
@@ -121,7 +124,7 @@ export function OrganizationFilter({
       size="sm"
       value={value}
       onChange={onChange}
-      className="w-auto min-w-52"
+      className={className}
       placeholder="Toutes les organisations"
     />
   );

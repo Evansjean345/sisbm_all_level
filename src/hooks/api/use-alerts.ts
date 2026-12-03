@@ -4,7 +4,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 
 import { queryKeys } from "@/hooks/api/query-keys";
 import { alertService } from "@/services/alert.service";
-import type { AlertListParams, ChangeAlertStatusPayload } from "@/types/alert";
+import type { AlertListParams, ChangeAlertStatusPayload, EventListParams } from "@/types/alert";
 
 export function useAlerts(params: AlertListParams = {}, enabled = true) {
   return useQuery({
@@ -20,6 +20,16 @@ export function useAlert(id: string | null) {
     queryKey: queryKeys.alerts.detail(id ?? ""),
     queryFn: () => alertService.get(id ?? ""),
     enabled: Boolean(id),
+  });
+}
+
+/** Journal des événements (ex. : ceux absorbés par les alertes d'un dossier, `incidentId`). */
+export function useEvents(params: EventListParams = {}, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.alerts.events(params),
+    queryFn: () => alertService.events(params),
+    placeholderData: keepPreviousData,
+    enabled,
   });
 }
 

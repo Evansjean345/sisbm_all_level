@@ -1,5 +1,5 @@
 import type { ActivityParams, AdminCommandListParams, AdminStatsParams } from "@/types/admin";
-import type { AlertListParams } from "@/types/alert";
+import type { AlertListParams, EventListParams } from "@/types/alert";
 import type { AuditLogListParams } from "@/types/audit";
 import type { TripReportParams } from "@/types/client-space";
 import type { DeviceListParams } from "@/types/device";
@@ -133,6 +133,7 @@ export const queryKeys = {
     list: (params: AlertListParams) => ["alerts", "list", params] as const,
     detail: (id: string) => ["alerts", "detail", id] as const,
     catalogue: ["alerts", "catalogue"] as const,
+    events: (params: EventListParams) => ["alerts", "events", params] as const,
   },
   flespi: {
     all: ["flespi"] as const,

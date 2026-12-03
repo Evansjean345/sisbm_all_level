@@ -1,5 +1,13 @@
 import { adminPath, api } from "@/lib/axios";
-import type { Alert, AlertList, AlertListParams, ChangeAlertStatusPayload, EventCatalogueFamily } from "@/types/alert";
+import type {
+  Alert,
+  AlertList,
+  AlertListParams,
+  ChangeAlertStatusPayload,
+  EventCatalogueFamily,
+  EventList,
+  EventListParams,
+} from "@/types/alert";
 import type { ApiResponse } from "@/types/api";
 
 /** Alertes — routes plateforme `/admin/alerts` et `/admin/events`. */
@@ -20,6 +28,12 @@ export const alertService = {
   async changeStatus(id: string, payload: ChangeAlertStatusPayload): Promise<Alert> {
     const { data } = await api.patch<ApiResponse<Alert>>(adminPath(`/alerts/${id}/status`), payload);
     return data.data;
+  },
+
+  /** GET /admin/events?organizationId=&family=&vehicleId=&incidentId=&page=&perPage= */
+  async events(params: EventListParams = {}): Promise<EventList> {
+    const { data } = await api.get<EventList>(adminPath("/events"), { params });
+    return data;
   },
 
   /** GET /admin/events/catalogue */

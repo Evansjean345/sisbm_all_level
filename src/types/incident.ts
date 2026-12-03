@@ -77,7 +77,34 @@ export interface Incident {
   resolution: string | null;
   /** Dossier déclaré pour le compte du client (espace client) : nature du constat et déclarant. */
   declaration: IncidentDeclaration | null;
+  /** Origine déduite par l'API : déclaration client, super administrateur ou alerte automatique. */
+  source: IncidentSource;
 }
+
+/**
+ * Origine d'un dossier (déduite par l'API, pas stockée) :
+ *  - client_report : déclaré pour le compte d'un client ;
+ *  - sisbm_report  : ouvert à la main par le super administrateur ;
+ *  - alert_center  : ouvert automatiquement par la chaîne événement → alerte → incident.
+ */
+export const INCIDENT_SOURCES = ["client_report", "sisbm_report", "alert_center"] as const;
+export type IncidentSource = (typeof INCIDENT_SOURCES)[number];
+
+export const incidentSourceMeta: Record<IncidentSource, { label: string; short: string; tone: StatusTone }> = {
+  client_report: { label: "Déclarés par les clients", short: "Déclaration client", tone: "info" },
+  sisbm_report: { label: "Créés par le SuperAdmin", short: "SuperAdmin", tone: "orange" },
+  alert_center: { label: "Alertes automatiques", short: "Alerte automatique", tone: "neutral" },
+};
+
+/** Vues de suivi de la liste, en statuts de l'API. */
+export const INCIDENT_PANELS = ["to_process", "processing", "completed"] as const;
+export type IncidentPanel = (typeof INCIDENT_PANELS)[number];
+
+export const incidentPanelMeta: Record<IncidentPanel, { label: string; statuses: readonly IncidentStatus[] }> = {
+  to_process: { label: "À traiter", statuses: ["open"] },
+  processing: { label: "En traitement", statuses: ["in_progress"] },
+  completed: { label: "Terminés", statuses: ["resolved", "closed"] },
+};
 
 export interface IncidentListParams {
   organizationId?: string;
@@ -87,13 +114,27 @@ export interface IncidentListParams {
   search?: string;
   /** `true` : déclarations faites pour le client ; `false` : les autres dossiers. */
   declared?: boolean;
+  source?: IncidentSource;
+  panel?: IncidentPanel;
+  vehicleId?: string;
+  /** Ouverture du dossier, jours inclus (AAAA-MM-JJ). */
+  from?: string;
+  to?: string;
   page?: number;
   perPage?: number;
 }
 
 export interface IncidentList {
   data: Incident[];
-  meta: { total: number; page: number; perPage: number; counts: Record<IncidentStatus, number> };
+  meta: {
+    total: number;
+    page: number;
+    perPage: number;
+    /** Par statut, indépendamment des filtres de statut et de vue de suivi. */
+    counts: Record<IncidentStatus, number>;
+    /** Par origine, indépendamment des filtres d'origine et de statut. */
+    sources: Record<IncidentSource, number>;
+  };
 }
 
 export interface CreateIncidentPayload {
