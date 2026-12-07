@@ -134,11 +134,6 @@ export const sidebarItems: NavGroup[] = [
             url: "/dashboard/notifications",
           },
           { id: "sms", title: "Gestion des SMS", url: "/dashboard/sms" },
-          {
-            id: "templates",
-            title: "Modèles de notifications",
-            url: "/dashboard/notification-templates",
-          },
         ],
       },
       {
@@ -263,11 +258,6 @@ export const sidebarItems: NavGroup[] = [
             id: "email-settings",
             title: "Paramètres e-mail",
             url: "/dashboard/settings/email",
-          },
-          {
-            id: "referentials",
-            title: "Référentiels",
-            url: "/dashboard/settings/referentials",
           },
           {
             id: "technical",
