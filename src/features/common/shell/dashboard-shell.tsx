@@ -7,19 +7,33 @@ import { cn } from "cn";
 import { AccessProvider } from "@/components/providers/access-provider";
 import { RealtimeProvider } from "@/components/providers/realtime-provider";
 import { Separator } from "@/components/ui/separator";
-import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import {
+  SidebarInset,
+  SidebarProvider,
+  SidebarTrigger,
+} from "@/components/ui/sidebar";
 import { AccountSwitcher } from "@/features/common/header/account-switcher";
 import { AlertCounter } from "@/features/common/header/alert-counter";
 import DateTimer from "@/features/common/header/date-timer";
 import { LevelBadge } from "@/features/common/header/level-badge";
 import { RealtimeStatus } from "@/features/common/header/realtime-status";
 import { ThemeSwitcher } from "@/features/common/header/theme-switcher";
-import { ACCESS_LEVEL_COOKIE, type AccessLevel, parseLevel } from "@/lib/access/levels";
-import type { SidebarCollapsible, SidebarVariant } from "@/lib/preferences/layout";
+import {
+  ACCESS_LEVEL_COOKIE,
+  type AccessLevel,
+  parseLevel,
+} from "@/lib/access/levels";
+import type {
+  SidebarCollapsible,
+  SidebarVariant,
+} from "@/lib/preferences/layout";
 import { getPreference } from "@/server/server-actions";
 
 /** Barre latérale de l'application : un composant client qui connaît SES entrées de menu. */
-export type AppSidebarComponent = ComponentType<{ variant: SidebarVariant; collapsible: SidebarCollapsible }>;
+export type AppSidebarComponent = ComponentType<{
+  variant: SidebarVariant;
+  collapsible: SidebarCollapsible;
+}>;
 
 /**
  * Coquille du tableau de bord (composant serveur).
@@ -32,7 +46,11 @@ export async function DashboardShell({
   children,
   appLevel,
   Sidebar,
-}: Readonly<{ children: ReactNode; appLevel: AccessLevel; Sidebar: AppSidebarComponent }>) {
+}: Readonly<{
+  children: ReactNode;
+  appLevel: AccessLevel;
+  Sidebar: AppSidebarComponent;
+}>) {
   const cookieStore = await cookies();
   const defaultOpen = cookieStore.get("sidebar_state")?.value !== "false";
   // Niveau d'accès (1, 2, 3) : premier rendu identique côté serveur et client.
@@ -83,6 +101,9 @@ export async function DashboardShell({
                 <div className="flex items-center gap-4">
                   <RealtimeStatus />
                   <DateTimer />
+                  {/*
+                  mettre le nombre d'alertes dans alertes counter
+                  */}
                   <AlertCounter />
                   <ThemeSwitcher />
                   <AccountSwitcher />

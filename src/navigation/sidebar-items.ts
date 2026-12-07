@@ -202,6 +202,12 @@ export const sidebarItems: NavGroup[] = [
             icon: UsersRound,
           },
           {
+            id: "distributeurs-users",
+            title: "Utilisateurs distributeurs",
+            url: "/dashboard/users?population=clients",
+            icon: UsersRound,
+          },
+          {
             id: "roles",
             title: "Rôles et permissions",
             url: "/dashboard/roles",
