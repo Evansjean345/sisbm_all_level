@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 
 import { cn } from "cn";
 import { ChevronRight } from "lucide-react";
@@ -77,21 +77,34 @@ function hasSubItems(item: NavMainItem): item is NavMainParentItem {
 
 export function NavMain({ items }: NavMainProps) {
   const path = usePathname();
+  const searchParams = useSearchParams();
+
+  /**
+   * Une entrée peut viser une page ET un filtre (`/dashboard/users?population=distributors`) :
+   * le chemin doit correspondre, et chaque paramètre de l'entrée être présent avec la même valeur.
+   */
+  const matches = (url: string, exact: boolean) => {
+    const [cible, requete] = url.split("?");
+    if (exact ? path !== cible : !path.startsWith(cible)) return false;
+    if (!requete) return true;
+    return [...new URLSearchParams(requete)].every(([k, v]) => searchParams.get(k) === v);
+  };
 
   const isItemActive = (item: NavMainItem) => {
     if (hasSubItems(item)) {
-      return item.subItems.some((sub) => path.startsWith(sub.url));
+      return item.subItems.some((sub) => matches(sub.url, false));
     }
 
-    return path === item.url;
+    return matches(item.url, true);
   };
 
   const isSubItemActive = (url: string) => {
-    return path === url;
+    return matches(url, true);
   };
 
   const isSubmenuOpen = (item: NavMainParentItem) => {
-    return item.subItems.some((sub) => path.startsWith(sub.url));
+    // Le sous-menu reste ouvert sur la page, même si le filtre de l'URL a changé.
+    return item.subItems.some((sub) => path.startsWith(sub.url.split("?")[0]));
   };
 
   return (

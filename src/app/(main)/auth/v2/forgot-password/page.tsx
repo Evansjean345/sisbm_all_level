@@ -6,7 +6,7 @@ import Logo from "@/assets/sisbm-core.jpeg";
 import { APP_CONFIG } from "@/config/app-config";
 import { ForgotPasswordForm } from "@/features/auth/forgot-password-form";
 
-/** Mot de passe oublié — commun aux trois niveaux, code reçu par SMS uniquement. */
+/** Mot de passe oublié — commun aux trois niveaux, code reçu par SMS ou par e-mail. */
 export default function ForgotPasswordPage() {
   return (
     <>
@@ -15,7 +15,7 @@ export default function ForgotPasswordPage() {
           <Image src={Logo} alt="Logo" className="h-24 w-24 rounded-lg object-contain" />
           <h1 className="font-medium text-3xl">Mot de passe oublié</h1>
           <p className="text-muted-foreground text-sm">
-            Recevez un code par SMS pour définir un nouveau mot de passe {APP_CONFIG.name}.
+            Recevez un code par SMS ou par e-mail pour définir un nouveau mot de passe {APP_CONFIG.name}.
           </p>
         </div>
         <ForgotPasswordForm />

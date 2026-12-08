@@ -6,6 +6,7 @@ import type { DeviceListParams } from "@/types/device";
 import type { DriverListParams } from "@/types/driver";
 import type { GroupKind, GroupListParams } from "@/types/group";
 import type { IncidentListParams } from "@/types/incident";
+import type { EmailHistoryParams } from "@/types/notification";
 import type { OfferListParams } from "@/types/offer";
 import type { OrganizationListParams } from "@/types/organization";
 import type { ScheduleHistoryParams, ScheduleListParams } from "@/types/schedule";
@@ -134,6 +135,15 @@ export const queryKeys = {
     detail: (id: string) => ["alerts", "detail", id] as const,
     catalogue: ["alerts", "catalogue"] as const,
     events: (params: EventListParams) => ["alerts", "events", params] as const,
+  },
+  /** SMS (Twilio), e-mails (Brevo) et canaux des alertes (push, e-mail, SMS). */
+  notifications: {
+    all: ["notifications"] as const,
+    smsBalance: ["notifications", "sms-balance"] as const,
+    emailSenders: ["notifications", "email-senders"] as const,
+    emailHistoryAll: ["notifications", "email-history"] as const,
+    emailHistory: (params: EmailHistoryParams) => ["notifications", "email-history", params] as const,
+    channels: ["notifications", "channels"] as const,
   },
   flespi: {
     all: ["flespi"] as const,

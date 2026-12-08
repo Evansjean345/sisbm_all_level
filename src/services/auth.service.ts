@@ -37,9 +37,10 @@ export const authService = {
   },
 
   /**
-   * POST /auth/password/forgot — envoie un code à 6 chiffres PAR SMS au
-   * téléphone du compte, que l'identifiant saisi soit son e-mail ou son
-   * numéro. Toujours 202 : la réponse ne dit pas si le compte existe.
+   * POST /auth/password/forgot — envoie un code à 6 chiffres par SMS (au
+   * téléphone du compte) ou par e-mail (à l'adresse du compte), que
+   * l'identifiant saisi soit son e-mail ou son numéro. Toujours 202 : la
+   * réponse ne dit pas si le compte existe.
    */
   async forgotPassword(payload: ForgotPasswordPayload): Promise<ForgotPasswordResult> {
     const { data } = await api.post<ApiResponse<ForgotPasswordResult>>("/auth/password/forgot", payload);

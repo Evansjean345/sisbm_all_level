@@ -12,6 +12,7 @@ import {
   LayoutDashboard,
   Map as MapIcon,
   MapPinned,
+  Network,
   Package,
   ReceiptText,
   ScrollText,
@@ -131,7 +132,7 @@ export const sidebarItems: NavGroup[] = [
           {
             id: "notification-config",
             title: "Configuration des notifications",
-            url: "/dashboard/notifications",
+            url: "/dashboard/notification-config",
           },
           { id: "sms", title: "Gestion des SMS", url: "/dashboard/sms" },
         ],
@@ -192,15 +193,15 @@ export const sidebarItems: NavGroup[] = [
           },
           {
             id: "client-users",
-            title: "Utilisateurs clients",
-            url: "/dashboard/users?population=clients",
+            title: "Utilisateurs clients finaux",
+            url: "/dashboard/users?population=end_clients",
             icon: UsersRound,
           },
           {
             id: "distributeurs-users",
             title: "Utilisateurs distributeurs",
-            url: "/dashboard/users?population=clients",
-            icon: UsersRound,
+            url: "/dashboard/users?population=distributors",
+            icon: Network,
           },
           {
             id: "roles",

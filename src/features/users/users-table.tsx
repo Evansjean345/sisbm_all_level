@@ -2,6 +2,7 @@
 import type { MouseEvent } from "react";
 
 import type { ReactTable } from "@tanstack/react-table";
+import { ArrowDown, ArrowUp, ChevronsUpDown } from "lucide-react";
 
 import {
   Pagination,
@@ -33,6 +34,26 @@ function getPageNumbers(currentPage: number, pageCount: number) {
   return [currentPage - 1, currentPage, currentPage + 1];
 }
 
+type UsersHeader = ReturnType<ReactTable<DataTableFeatures, User>["getHeaderGroups"]>[number]["headers"][number];
+
+/** En-tête cliquable si la colonne se trie (tri serveur pour la liste des comptes). */
+function SortableHeader({ header, table }: { header: UsersHeader; table: ReactTable<DataTableFeatures, User> }) {
+  if (!header.column.getCanSort()) return <table.FlexRender header={header} />;
+  const sens = header.column.getIsSorted();
+  const icones = { asc: ArrowUp, desc: ArrowDown } as const;
+  const Icone = sens ? icones[sens] : ChevronsUpDown;
+  return (
+    <button
+      type="button"
+      onClick={header.column.getToggleSortingHandler()}
+      className="-mx-1 inline-flex items-center gap-1 rounded px-1 hover:text-foreground"
+    >
+      <table.FlexRender header={header} />
+      <Icone className={sens ? "size-3.5" : "size-3.5 opacity-40"} />
+    </button>
+  );
+}
+
 export function UsersTable({
   table,
   loading = false,
@@ -54,7 +75,7 @@ export function UsersTable({
               <TableRow key={headerGroup.id}>
                 {headerGroup.headers.map((header) => (
                   <TableHead key={header.id} className="py-4 font-normal">
-                    {header.isPlaceholder ? null : <table.FlexRender header={header} />}
+                    {header.isPlaceholder ? null : <SortableHeader header={header} table={table} />}
                   </TableHead>
                 ))}
               </TableRow>

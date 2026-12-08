@@ -17,6 +17,8 @@ export interface OrganizationSummary {
   code: string;
   name: string;
   isActive: boolean;
+  /** platform | distributor | end_client (migration 040 de l'API). */
+  kind?: "platform" | "distributor" | "end_client";
 }
 
 /** Filtre commun des statistiques : absent = toutes les organisations. */

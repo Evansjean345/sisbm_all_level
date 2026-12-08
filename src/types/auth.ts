@@ -32,11 +32,15 @@ export interface CurrentUser extends AuthUser {
 
 /* ------------------------------------------------------------ mot de passe oublié */
 
-/** POST /auth/password/forgot — le front n'utilise que le canal SMS. */
+/** Canal du code de réinitialisation : SMS (Twilio) ou e-mail (Brevo). */
+export type ResetCodeChannel = "sms" | "email";
+
+/** POST /auth/password/forgot */
 export interface ForgotPasswordPayload {
   /** E-mail OU téléphone du compte. */
   identifier: string;
-  channel: "sms";
+  /** Le code part au téléphone OU à l'e-mail ENREGISTRÉ sur le compte, jamais à une adresse saisie. */
+  channel: ResetCodeChannel;
 }
 
 /** Réponse 202, identique que le compte existe ou non (non-divulgation). */

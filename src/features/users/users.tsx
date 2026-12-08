@@ -1,6 +1,8 @@
 "use client";
 import * as React from "react";
 
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+
 import {
   type ColumnFiltersState,
   type ColumnVisibilityState,
@@ -8,6 +10,7 @@ import {
   type SortingState,
   useTable,
 } from "@tanstack/react-table";
+import { cn } from "cn";
 import { Download, Grid, Plus, RefreshCw, Rows3, Search } from "lucide-react";
 
 import { ErrorState } from "@/components/query-state";
@@ -24,20 +27,59 @@ import { UserCreateDialog } from "@/features/users/user-create-dialog";
 import { UserRowActions } from "@/features/users/user-row-actions";
 import { getUsersColumns, UserAvatar } from "@/features/users/users-columns";
 import { UsersTable } from "@/features/users/users-table";
+import { useOrganizations } from "@/hooks/api/use-organizations";
 import { useRoles, useRolesMap } from "@/hooks/api/use-roles";
 import { useUsers } from "@/hooks/api/use-users";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { dataTableFeatures } from "@/lib/data-table-features";
 import { downloadCsv, formatDateTime } from "@/lib/format";
-import type { User, UserStatus } from "@/types/user";
+import {
+  USER_POPULATIONS,
+  type User,
+  type UserPopulation,
+  type UserSortField,
+  type UserStatus,
+  userPopulationMeta,
+} from "@/types/user";
 
 const ALL = "all";
 const EMPTY: User[] = [];
 
+/** Colonnes triées par l'API (`sortBy`) ; les autres ne sont pas triables (pagination serveur). */
+const SERVER_SORT: Record<string, UserSortField> = {
+  fullName: "fullName",
+  status: "status",
+  lastLoginAt: "lastLoginAt",
+  createdAt: "createdAt",
+};
+
+/** `?population=` de l'URL (barre latérale). `clients` : ancien lien, = clients finaux. */
+function populationOf(raw: string | null): UserPopulation | undefined {
+  if (raw === "clients") return "end_clients";
+  return (USER_POPULATIONS as readonly string[]).includes(raw ?? "") ? (raw as UserPopulation) : undefined;
+}
+
+/**
+ * Utilisateurs de la plateforme — GET /admin/users.
+ *
+ * Trois populations, choisies par la barre latérale (`?population=`) ou les
+ * onglets : comptes SISBM, des clients finaux, des distributeurs. Recherche,
+ * filtres et tri sont faits PAR L'API (pagination cohérente d'une page à
+ * l'autre) ; les onglets affichent le nombre de comptes de chaque population.
+ */
 export function Users() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const population = populationOf(searchParams.get("population"));
+  const [distributorId, setDistributorId] = React.useState<string | undefined>();
+  const [search, setSearch] = React.useState("");
+  const [roleId, setRoleId] = React.useState<string | typeof ALL>(ALL);
+  const recherche = useDebouncedValue(search.trim(), 300);
   const [pagination, setPagination] = React.useState<PaginationState>({ pageIndex: 0, pageSize: 25 });
   const [status, setStatus] = React.useState<UserStatus | typeof ALL>(ALL);
   const [organizationId, setOrganizationId] = React.useState<string | undefined>();
-  const [sorting, setSorting] = React.useState<SortingState>([{ id: "createdAt", desc: true }]);
+  const [sorting, setSorting] = React.useState<SortingState>([{ id: "fullName", desc: false }]);
   const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([]);
   const [columnVisibility, setColumnVisibility] = React.useState<ColumnVisibilityState>({ search: false });
   const [view, setView] = React.useState<"list" | "grid">("list");
@@ -45,16 +87,51 @@ export function Users() {
 
   const roles = useRoles();
   const rolesMap = useRolesMap();
+  const tri = sorting[0];
+  const sortBy = tri ? SERVER_SORT[tri.id] : undefined;
+  const sortOrder = tri?.desc ? "desc" : "asc";
   const users = useUsers({
     page: pagination.pageIndex + 1,
     perPage: pagination.pageSize,
     status: status === ALL ? undefined : status,
     organizationId,
+    roleId: roleId === ALL ? undefined : roleId,
+    search: recherche || undefined,
+    population,
+    distributorId: population === "end_clients" ? distributorId : undefined,
+    sortBy,
+    sortOrder: sortBy ? sortOrder : undefined,
   });
+  // Distributeurs : filtre « clients de tel distributeur » (population clients finaux).
+  const distributeurs = useOrganizations({ kind: "distributor", perPage: 100 });
+  const populations = users.data?.meta.populations;
+  const totalTous = populations ? Object.values(populations).reduce((a, b) => a + b, 0) : undefined;
 
-  const columns = React.useMemo(() => getUsersColumns(rolesMap), [rolesMap]);
+  // Nouvelle recherche : retour à la première page.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: déclenché par le changement de filtre
+  React.useEffect(() => {
+    setPagination((p) => ({ ...p, pageIndex: 0 }));
+  }, [recherche, population, roleId, distributorId]);
 
-  // Pagination côté serveur (meta de l'API), recherche et filtre de rôle côté client sur la page courante.
+  function changerPopulation(next: UserPopulation | undefined) {
+    const params = new URLSearchParams(searchParams.toString());
+    if (next) params.set("population", next);
+    else params.delete("population");
+    setDistributorId(undefined);
+    const qs = params.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  }
+
+  const columns = React.useMemo(
+    () =>
+      getUsersColumns(rolesMap).map((c) => {
+        const id = (c as { id?: string; accessorKey?: string }).id ?? (c as { accessorKey?: string }).accessorKey;
+        return id && !SERVER_SORT[id] ? { ...c, enableSorting: false } : c;
+      }),
+    [rolesMap],
+  );
+
+  // Pagination, recherche, filtres et tri côté serveur (meta de l'API).
   const table = useTable({
     features: dataTableFeatures,
     data: users.data?.data ?? EMPTY,
@@ -62,6 +139,7 @@ export function Users() {
     state: { sorting, columnFilters, columnVisibility, pagination },
     getRowId: (row) => row.id,
     manualPagination: true,
+    manualSorting: true,
     rowCount: users.data?.meta.total ?? 0,
     autoResetPageIndex: false,
     onSortingChange: setSorting,
@@ -70,13 +148,11 @@ export function Users() {
     onPaginationChange: setPagination,
   });
 
-  const searchQuery = (table.getColumn("search")?.getFilterValue() as string | undefined) ?? "";
-  const roleFilter = (table.getColumn("role")?.getFilterValue() as string | undefined) ?? ALL;
   const visibleUsers = table.getRowModel().rows.map((row) => row.original);
 
   function exportCsv() {
     downloadCsv(
-      `utilisateurs-${new Date().toISOString().slice(0, 10)}.csv`,
+      `utilisateurs-${population ?? "tous"}-${new Date().toISOString().slice(0, 10)}.csv`,
       visibleUsers.map((u) => ({
         organisation: u.organization?.name ?? "",
         nom: u.fullName,
@@ -93,9 +169,13 @@ export function Users() {
   return (
     <Card>
       <CardHeader className="border-b has-data-[slot=card-action]:grid-cols-1 md:has-data-[slot=card-action]:grid-cols-[1fr_auto]">
-        <CardTitle className="text-xl leading-none">Utilisateurs</CardTitle>
+        <CardTitle className="text-xl leading-none">
+          {population ? userPopulationMeta[population].title : "Utilisateurs"}
+        </CardTitle>
         <CardDescription className="max-w-sm leading-snug">
-          Tous les comptes de la plateforme, par organisation, et leurs accès.
+          {population
+            ? userPopulationMeta[population].description
+            : "Tous les comptes de la plateforme, par organisation, et leurs accès."}
         </CardDescription>
         <CardAction className="col-start-1 row-start-auto flex w-full flex-wrap justify-start gap-2 justify-self-stretch md:col-start-2 md:row-span-2 md:row-start-1 md:w-auto md:flex-nowrap md:justify-end md:justify-self-end">
           <InputGroup className="h-7 w-full md:w-64">
@@ -104,10 +184,10 @@ export function Users() {
             </InputGroupAddon>
             <InputGroupInput
               className="h-7"
-              placeholder="Rechercher un utilisateur…"
+              placeholder="Nom, e-mail ou téléphone…"
               aria-label="Rechercher un utilisateur"
-              value={searchQuery}
-              onChange={(event) => table.getColumn("search")?.setFilterValue(event.target.value || undefined)}
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
             />
           </InputGroup>
           <Button variant="outline" size="sm" onClick={() => users.refetch()} disabled={users.isFetching}>
@@ -122,6 +202,39 @@ export function Users() {
         </CardAction>
       </CardHeader>
       <CardContent className="flex flex-col gap-4 px-0">
+        <div className="px-4">
+          <div
+            role="tablist"
+            aria-label="Population"
+            className="flex flex-wrap gap-1 self-start rounded-lg bg-muted-foreground/10 p-1"
+          >
+            {[
+              { value: undefined, label: "Tous", n: totalTous },
+              ...USER_POPULATIONS.map((p) => ({
+                value: p,
+                label: userPopulationMeta[p].short,
+                n: populations?.[p],
+              })),
+            ].map((o) => (
+              <button
+                key={o.value ?? ALL}
+                type="button"
+                role="tab"
+                aria-selected={population === o.value}
+                onClick={() => changerPopulation(o.value)}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium text-sm transition-colors",
+                  population === o.value
+                    ? "bg-background text-foreground shadow-xs"
+                    : "text-foreground/80 hover:bg-background/60",
+                )}
+              >
+                {o.label}
+                <span className="text-muted-foreground tabular-nums">{o.n ?? "…"}</span>
+              </button>
+            ))}
+          </div>
+        </div>
         <div className="flex flex-wrap items-center justify-between gap-3 px-4">
           <div className="flex flex-wrap items-center gap-3">
             <OrganizationFilter
@@ -131,10 +244,25 @@ export function Users() {
                 setPagination((p) => ({ ...p, pageIndex: 0 }));
               }}
             />
-            <Select
-              value={roleFilter}
-              onValueChange={(value) => table.getColumn("role")?.setFilterValue(value === ALL ? undefined : value)}
-            >
+            {population === "end_clients" ? (
+              <Select value={distributorId ?? ALL} onValueChange={(v) => setDistributorId(v === ALL ? undefined : v)}>
+                <SelectTrigger size="sm">
+                  <span className="text-muted-foreground">Distributeur :</span>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent position="popper" align="start">
+                  <SelectGroup>
+                    <SelectItem value={ALL}>Tous</SelectItem>
+                    {(distributeurs.data?.data ?? []).map((d) => (
+                      <SelectItem key={d.id} value={d.id}>
+                        {d.name}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            ) : null}
+            <Select value={roleId} onValueChange={setRoleId}>
               <SelectTrigger size="sm">
                 <span className="text-muted-foreground">Rôle :</span>
                 <SelectValue />

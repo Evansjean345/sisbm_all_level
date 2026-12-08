@@ -1,6 +1,13 @@
 import { api, scopedPath } from "@/lib/axios";
 import type { ApiResponse, Paginated } from "@/types/api";
-import type { CreateUserPayload, UpdateUserPayload, User, UserDetail, UserListParams } from "@/types/user";
+import type {
+  CreateUserPayload,
+  UpdateUserPayload,
+  User,
+  UserDetail,
+  UserListExtraMeta,
+  UserListParams,
+} from "@/types/user";
 
 /**
  * Utilisateurs — routes `[/admin]/users` : comptes de toutes les organisations.
@@ -8,8 +15,8 @@ import type { CreateUserPayload, UpdateUserPayload, User, UserDetail, UserListPa
  */
 export const userService = {
   /** GET [/admin]/users?organizationId=&roleId=&status=&search=&page=&perPage= */
-  async list(params: UserListParams = {}): Promise<Paginated<User>> {
-    const { data } = await api.get<Paginated<User>>(scopedPath("/users"), { params });
+  async list(params: UserListParams = {}): Promise<Paginated<User> & { meta: UserListExtraMeta }> {
+    const { data } = await api.get<Paginated<User> & { meta: UserListExtraMeta }>(scopedPath("/users"), { params });
     return data;
   },
 

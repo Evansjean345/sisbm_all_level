@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { REGEXP_ONLY_DIGITS } from "input-otp";
-import { ArrowLeft, Eye, EyeOff, MessageSquareText } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff, Mail, MessageSquareText } from "lucide-react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -19,21 +19,24 @@ import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { Spinner } from "@/components/ui/spinner";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useForgotPassword, useResetPassword, useVerifyResetCode } from "@/hooks/api/use-auth";
 import { getErrorMessage, LOGIN_PATH } from "@/lib/axios";
 import { ApiError } from "@/types/api";
+import type { ResetCodeChannel } from "@/types/auth";
 
 /**
  * =========================================================================
- *  MOT DE PASSE OUBLIÉ — code par SMS uniquement
+ *  MOT DE PASSE OUBLIÉ — code par SMS ou par e-mail
  * =========================================================================
  *
  * Un seul parcours pour les trois niveaux (la session n'existe pas encore,
  * le niveau n'est donc pas connu) :
  *
- *   ① e-mail OU téléphone du compte → POST /auth/password/forgot
- *     `{ identifier, channel: "sms" }` : le code part TOUJOURS par SMS, au
- *     téléphone enregistré sur le compte (jamais à un numéro saisi ici) ;
+ *   ① e-mail OU téléphone du compte, et canal → POST /auth/password/forgot
+ *     `{ identifier, channel: "sms" | "email" }` : le code part au téléphone
+ *     (Twilio) ou à l'e-mail (Brevo) ENREGISTRÉ sur le compte, jamais à une
+ *     adresse saisie ici ;
  *   ② code à 6 chiffres → POST /auth/password/verify (ne le consomme pas) ;
  *   ③ nouveau mot de passe → POST /auth/password/reset, puis connexion.
  *
@@ -43,7 +46,24 @@ import { ApiError } from "@/types/api";
 
 type Step = "identifier" | "code" | "password";
 
+function ChannelIcon({ channel }: { channel: ResetCodeChannel }) {
+  return channel === "email" ? <Mail data-icon="inline-start" /> : <MessageSquareText data-icon="inline-start" />;
+}
+
 const CODE_LENGTH = 6;
+
+const CHANNELS: Record<ResetCodeChannel, { label: string; via: string; description: string }> = {
+  sms: {
+    label: "SMS",
+    via: "par SMS",
+    description: "Le code est envoyé par SMS au numéro enregistré sur votre compte.",
+  },
+  email: {
+    label: "E-mail",
+    via: "par e-mail",
+    description: "Le code est envoyé à l'adresse e-mail enregistrée sur votre compte.",
+  },
+};
 
 const identifierSchema = z.object({
   identifier: z
@@ -100,6 +120,7 @@ function otpErrorMessage(error: unknown): { message: string; restart: boolean } 
 export function ForgotPasswordForm() {
   const router = useRouter();
   const [step, setStep] = useState<Step>("identifier");
+  const [channel, setChannel] = useState<ResetCodeChannel>("sms");
   const [identifier, setIdentifier] = useState("");
   const [code, setCode] = useState("");
   const [codeError, setCodeError] = useState<string | null>(null);
@@ -122,9 +143,10 @@ export function ForgotPasswordForm() {
 
   function requestCode(value: string) {
     forgot.mutate(
-      { identifier: value, channel: "sms" },
+      { identifier: value, channel },
       {
         onSuccess: (result) => {
+          setChannel(result.channel);
           setIdentifier(value);
           setCode("");
           setCodeError(null);
@@ -201,20 +223,39 @@ export function ForgotPasswordForm() {
                     autoFocus
                     aria-invalid={fieldState.invalid}
                   />
-                  <FieldDescription>Le code est envoyé par SMS au numéro enregistré sur votre compte.</FieldDescription>
                   {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                 </Field>
               )}
             />
+            <Field className="gap-1.5">
+              <FieldLabel>Recevoir le code par</FieldLabel>
+              <ToggleGroup
+                type="single"
+                variant="outline"
+                spacing={0}
+                className="w-full"
+                value={channel}
+                onValueChange={(v) => v && setChannel(v as ResetCodeChannel)}
+                aria-label="Canal du code"
+              >
+                <ToggleGroupItem value="sms" className="flex-1">
+                  <MessageSquareText /> SMS
+                </ToggleGroupItem>
+                <ToggleGroupItem value="email" className="flex-1">
+                  <Mail /> E-mail
+                </ToggleGroupItem>
+              </ToggleGroup>
+              <FieldDescription>{CHANNELS[channel].description}</FieldDescription>
+            </Field>
           </FieldGroup>
           <Button className="w-full bg-[#0E508D]" type="submit" disabled={forgot.isPending}>
-            {forgot.isPending ? <Spinner data-icon="inline-start" /> : <MessageSquareText data-icon="inline-start" />}
-            Recevoir le code par SMS
+            {forgot.isPending ? <Spinner data-icon="inline-start" /> : <ChannelIcon channel={channel} />}
+            Recevoir le code {CHANNELS[channel].via}
           </Button>
         </form>
       ) : null}
 
-      {/* ② code SMS */}
+      {/* ② code reçu */}
       {step === "code" ? (
         <form
           noValidate
@@ -225,16 +266,17 @@ export function ForgotPasswordForm() {
           className="flex flex-col gap-4"
         >
           <Alert>
-            <MessageSquareText className="size-4" />
+            {channel === "email" ? <Mail className="size-4" /> : <MessageSquareText className="size-4" />}
             <AlertDescription>
               Si un compte actif correspond à <span className="font-medium text-foreground">{identifier}</span>, un code
-              à {CODE_LENGTH} chiffres vient d'être envoyé par SMS. Il est valable 10 minutes.
+              à {CODE_LENGTH} chiffres vient d'être envoyé {CHANNELS[channel].via}. Il est valable 10 minutes.
+              {channel === "email" ? " Pensez à vérifier vos courriers indésirables." : ""}
             </AlertDescription>
           </Alert>
 
           <Field className="items-center gap-2" data-invalid={Boolean(codeError)}>
             <FieldLabel htmlFor="forgot-code" className="sr-only">
-              Code reçu par SMS
+              Code reçu {CHANNELS[channel].via}
             </FieldLabel>
             <InputOTP
               id="forgot-code"
@@ -281,7 +323,7 @@ export function ForgotPasswordForm() {
                 setCodeError(null);
               }}
             >
-              Modifier l'identifiant
+              Modifier l'identifiant ou le canal
             </Button>
             <Button
               type="button"

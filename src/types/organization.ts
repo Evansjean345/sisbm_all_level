@@ -19,9 +19,15 @@ export interface Organization {
   timezone: string;
   isActive: boolean;
   settings: Record<string, unknown>;
+  /** platform | distributor | end_client (migration 040 de l'API). */
+  kind?: OrganizationKind;
+  /** Distributeur d'un client final ; `null` = client direct de SISBM. */
+  distributorId?: string | null;
   createdAt: string;
   updatedAt: string;
 }
+
+export type OrganizationKind = "platform" | "distributor" | "end_client";
 
 /** GET /organizations/:id — compteurs calculés par l'API. */
 export interface OrganizationDetail extends Organization {
@@ -51,6 +57,8 @@ export interface OrganizationRole {
 export interface OrganizationListParams extends PaginationParams {
   search?: string;
   isActive?: boolean;
+  kind?: OrganizationKind;
+  distributorId?: string;
 }
 
 /** Premier administrateur, créé dans la même transaction que l'organisation. */
