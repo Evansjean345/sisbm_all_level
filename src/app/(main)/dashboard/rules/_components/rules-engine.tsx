@@ -131,9 +131,9 @@ const FIELD_LABELS: Record<RuleField, { label: string; placeholder: string }> =
       label: "Vitesse de conduite",
       placeholder: String(GENERAL_SPEED_LIMIT_KPH),
     },
-    // Vitesse de conduite ≥ limite d'une politique du Contrôle de vitesse.
+    // Vitesse de conduite supérieure ou égale à la limite d'une politique du Contrôle de vitesse.
     speed_policy: {
-      label: "Vitesse de conduite ≥",
+      label: "Vitesse de conduite",
       placeholder: "Choisir une limite du Contrôle de vitesse",
     },
     zone: { label: "Zone", placeholder: "Choisir une zone" },
@@ -199,13 +199,29 @@ const SPEED_SCOPE_LABELS: Record<
 
 const OPERATOR_LABELS: Record<RuleOperator, string> = {
   gt: "supérieur à",
-  gte: "supérieure ou égale à",
+  gte: "supérieur ou égal à",
   lt: "inférieur à",
   eq: "égal à",
   neq: "différent de",
   in: "dans la plage",
   outside: "hors de la plage",
 };
+
+/** Critères au féminin (« la vitesse », « la zone ») : l'opérateur s'accorde. */
+const FEMININE_FIELDS: ReadonlySet<RuleField> = new Set(["speed", "speed_policy", "zone", "duration"]);
+
+const FEMININE_OPERATOR_LABELS: Partial<Record<RuleOperator, string>> = {
+  gt: "supérieure à",
+  gte: "supérieure ou égale à",
+  lt: "inférieure à",
+  eq: "égale à",
+  neq: "différente de",
+};
+
+/** Opérateur en toutes lettres, accordé au critère : « Vitesse de conduite supérieure ou égale à ». */
+function operatorLabel(field: RuleField, operator: RuleOperator): string {
+  return (FEMININE_FIELDS.has(field) ? FEMININE_OPERATOR_LABELS[operator] : undefined) ?? OPERATOR_LABELS[operator];
+}
 
 const ACTION_LABELS: Record<
   RuleActionType,
@@ -845,6 +861,54 @@ function normalizeRuleConditionOperator(
   return normalized;
 }
 
+/**
+ * Opérateur affiché dans la ligne de condition : une liste s'il y a un choix,
+ * sinon l'opérateur unique en toutes lettres (« supérieure ou égale à »).
+ * Le site n'en affiche pas : l'entrée ou la sortie est dans la règle.
+ */
+function showsRuleConditionOperator(field: RuleField, trigger: EventType): boolean {
+  return field !== "site" && getRuleOperatorsForField(field, trigger).length > 0;
+}
+
+/** Opérateur d'une condition : liste s'il y a un choix, sinon en toutes lettres. */
+function RuleConditionOperator({
+  field,
+  trigger,
+  operator,
+  onChange,
+}: {
+  field: RuleField;
+  trigger: EventType;
+  operator: RuleOperator;
+  onChange: (operator: RuleOperator) => void;
+}) {
+  if (!showsRuleConditionOperator(field, trigger)) return null;
+  if (!hasRuleConditionOperatorChoices(field, trigger)) {
+    return (
+      <div className="flex h-9 min-w-0 items-center rounded-md border border-dashed px-3 text-sm">
+        <span className="sr-only">Opérateur : </span>
+        <span className="truncate">{operatorLabel(field, operator)}</span>
+      </div>
+    );
+  }
+  return (
+    <Select value={operator} onValueChange={(v) => onChange(v as RuleOperator)}>
+      <SelectTrigger className="w-full" aria-label="Opérateur">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent position="popper">
+        <SelectGroup>
+          {getRuleOperatorsForField(field, trigger).map((o) => (
+            <SelectItem key={o} value={o}>
+              {operatorLabel(field, o)}
+            </SelectItem>
+          ))}
+        </SelectGroup>
+      </SelectContent>
+    </Select>
+  );
+}
+
 function hasRuleConditionOperatorChoices(
   field: RuleField,
   trigger: EventType,
@@ -891,14 +955,17 @@ function ruleConditionText(
     return `${lowercaseField ? fieldLabel.toLowerCase() : fieldLabel} : ${condition.valueLabel ?? condition.value}${target}`;
   }
   if (condition.field === "speed_policy") {
-    const limite = condition.valueLabel ?? "limite à choisir";
-    return `${lowercaseField ? "vitesse de conduite" : "Vitesse de conduite"} ≥ ${limite}${target}`;
+    const limite = condition.valueLabel ?? "la limite à choisir";
+    return `${lowercaseField ? "vitesse de conduite" : "Vitesse de conduite"} ${operatorLabel(condition.field, condition.operator)} ${limite}${target}`;
   }
   let value = condition.valueLabel ?? condition.value;
   if (condition.field === "speed")
     value = `${condition.value} km/h (limitation générale)`;
-  if (condition.field === "parking_duration") value = `${condition.value} min`;
-  return `${lowercaseField ? fieldLabel.toLowerCase() : fieldLabel} ${OPERATOR_LABELS[condition.operator]} ${value}${target}`;
+  if (condition.field === "parking_duration" && condition.value.trim())
+    value = `${condition.value} min`;
+  // Valeur pas encore choisie : la phrase reste lisible.
+  if (!value.trim()) value = "(à choisir)";
+  return `${lowercaseField ? fieldLabel.toLowerCase() : fieldLabel} ${operatorLabel(condition.field, condition.operator)} ${value}${target}`;
 }
 
 /** Phrase lisible d'une règle : « Quand Excès de vitesse et Vitesse supérieur à 110 → … ». */
@@ -1704,7 +1771,7 @@ function RuleDialog({
                 key={c.id}
                 className={cn(
                   "grid min-w-0 grid-cols-1 items-center gap-2 rounded-md border p-3",
-                  hasRuleConditionOperatorChoices(c.field, form.trigger)
+                  showsRuleConditionOperator(c.field, form.trigger)
                     ? "sm:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1.2fr)_auto]"
                     : "sm:grid-cols-[minmax(0,1.1fr)_minmax(0,1.2fr)_auto]",
                 )}
@@ -1750,34 +1817,19 @@ function RuleDialog({
                     </SelectGroup>
                   </SelectContent>
                 </Select>
-                {hasRuleConditionOperatorChoices(c.field, form.trigger) ? (
-                  <Select
-                    value={c.operator}
-                    onValueChange={(v) =>
-                      set(
-                        "conditions",
-                        form.conditions.map((x, j) =>
-                          j === i ? { ...x, operator: v as RuleOperator } : x,
-                        ),
-                      )
-                    }
-                  >
-                    <SelectTrigger className="w-full" aria-label="Opérateur">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent position="popper">
-                      <SelectGroup>
-                        {getRuleOperatorsForField(c.field, form.trigger).map(
-                          (o) => (
-                            <SelectItem key={o} value={o}>
-                              {OPERATOR_LABELS[o]}
-                            </SelectItem>
-                          ),
-                        )}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                ) : null}
+                <RuleConditionOperator
+                  field={c.field}
+                  trigger={form.trigger}
+                  operator={c.operator}
+                  onChange={(operator) =>
+                    set(
+                      "conditions",
+                      form.conditions.map((x, j) =>
+                        j === i ? { ...x, operator } : x,
+                      ),
+                    )
+                  }
+                />
                 <RuleConditionValue
                   conditionId={c.id}
                   trigger={form.trigger}
@@ -1804,7 +1856,7 @@ function RuleDialog({
                 />
                 <RuleConditionScope
                   conditionId={c.id}
-                  hasOperatorChoices={hasRuleConditionOperatorChoices(
+                  hasOperatorChoices={showsRuleConditionOperator(
                     c.field,
                     form.trigger,
                   )}
