@@ -6,6 +6,7 @@ import { cn } from "cn";
 import {
   ArrowRight,
   ChevronDown,
+  History,
   Pencil,
   Plus,
   Trash2,
@@ -69,6 +70,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   OrganizationFilter,
@@ -118,6 +120,8 @@ import {
 } from "@/types/client-rules";
 import type { Group } from "@/types/group";
 import type { Vehicle } from "@/types/vehicle";
+
+import { RuleExecutions } from "./rule-executions";
 
 const FIELD_LABELS: Record<RuleField, { label: string; placeholder: string }> =
   {
@@ -907,7 +911,14 @@ function ruleSentence(
  */
 export function RulesEngine({
   organizationId: scoped,
-}: { organizationId?: string } = {}) {
+  initialSection = "rules",
+  initialRuleId,
+}: {
+  organizationId?: string;
+  /** Onglet ouvert à l'arrivée (lien « Tout voir » de l'espace client). */
+  initialSection?: "rules" | "executions";
+  initialRuleId?: string;
+} = {}) {
   const [filterOrg, setFilterOrg] = useState<string | undefined>();
   const organizationId = scoped ?? filterOrg;
   const rules = useRules(organizationId);
@@ -917,7 +928,33 @@ export function RulesEngine({
     rule: null,
   });
   const [view, setView] = useState<RuleView>("cards");
+  // Règles ou leurs déclenchements (migration 042), éventuellement d'une seule règle.
+  const [section, setSection] = useState<"rules" | "executions">(
+    initialSection,
+  );
+  const [historyRuleId, setHistoryRuleId] = useState<string | undefined>(
+    initialRuleId,
+  );
   const rows = rules.data ?? [];
+
+  const voirDeclenchements = (ruleId: string) => {
+    setHistoryRuleId(ruleId);
+    setSection("executions");
+  };
+
+  const sectionTabs = (
+    <Tabs
+      value={section}
+      onValueChange={(v) => {
+        if (v === "rules" || v === "executions") setSection(v);
+      }}
+    >
+      <TabsList>
+        <TabsTrigger value="rules">Règles</TabsTrigger>
+        <TabsTrigger value="executions">Déclenchements</TabsTrigger>
+      </TabsList>
+    </Tabs>
+  );
 
   const newButton = (
     <Button onClick={() => setEditing({ open: true, rule: null })}>
@@ -947,8 +984,11 @@ export function RulesEngine({
     <div className="flex flex-col gap-4">
       {scoped ? (
         <div className="flex flex-wrap items-center justify-between gap-2">
-          {viewToggle}
-          {newButton}
+          {sectionTabs}
+          <div className="flex flex-wrap items-center gap-2">
+            {section === "rules" ? viewToggle : null}
+            {newButton}
+          </div>
         </div>
       ) : (
         <PageHeader
@@ -957,23 +997,35 @@ export function RulesEngine({
           actions={
             <>
               <OrganizationFilter value={filterOrg} onChange={setFilterOrg} />
-              {viewToggle}
+              {section === "rules" ? viewToggle : null}
               {newButton}
             </>
           }
         />
       )}
+      {scoped ? null : sectionTabs}
       <Alert>
         <Workflow />
-        <AlertTitle>Règles enregistrées</AlertTitle>
+        <AlertTitle>Règles appliquées en temps réel</AlertTitle>
         <AlertDescription>
-          Les règles sont stockées et vérifiées par l'API ; leur évaluation sur
-          les événements GPS (déclenchements, alertes, incidents) n'est pas
-          encore active.
+          {scoped
+            ? "Les règles actives de ce client s'appliquent à chaque événement GPS de ses véhicules."
+            : "Une règle active s'applique à chaque événement GPS de ses véhicules."}{" "}
+          « Envoyer une notification » prévient les utilisateurs actifs du
+          client (push, SMS, e-mail) ; « Couper le moteur » n'est envoyé
+          qu'une fois le véhicule à l'arrêt (attente de 30 min au plus).
         </AlertDescription>
       </Alert>
 
-      {rules.isPending ? (
+      {section === "executions" ? (
+        <RuleExecutions
+          organizationId={organizationId}
+          rules={rows}
+          ruleId={historyRuleId}
+          onRuleChange={setHistoryRuleId}
+          showOrganization={!scoped && !organizationId}
+        />
+      ) : rules.isPending ? (
         <LoadingRows rows={4} />
       ) : rules.isError ? (
         <ErrorState error={rules.error} onRetry={() => rules.refetch()} />
@@ -1028,7 +1080,18 @@ export function RulesEngine({
                 </div>
                 <div className="flex items-center justify-between gap-2 border-t pt-3">
                   <span className="text-muted-foreground text-xs">
-                    Déclenchée {r.triggerCount} fois
+                    {r.triggerCount > 0 ? (
+                      <button
+                        type="button"
+                        className="inline-flex items-center gap-1 font-medium text-foreground hover:underline"
+                        onClick={() => voirDeclenchements(r.id)}
+                      >
+                        <History className="size-3.5" />
+                        Déclenchée {r.triggerCount} fois
+                      </button>
+                    ) : (
+                      "Déclenchée 0 fois"
+                    )}
                     {r.lastTriggeredAt
                       ? ` · dernière ${formatRelative(r.lastTriggeredAt)}`
                       : " · jamais"}
@@ -1153,7 +1216,17 @@ export function RulesEngine({
                       </StatusBadge>
                     </TableCell>
                     <TableCell>
-                      <span className="block">{r.triggerCount} fois</span>
+                      {r.triggerCount > 0 ? (
+                        <button
+                          type="button"
+                          className="block font-medium hover:underline"
+                          onClick={() => voirDeclenchements(r.id)}
+                        >
+                          {r.triggerCount} fois
+                        </button>
+                      ) : (
+                        <span className="block">0 fois</span>
+                      )}
                       <span className="block text-muted-foreground text-xs">
                         {r.lastTriggeredAt
                           ? formatRelative(r.lastTriggeredAt)

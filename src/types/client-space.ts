@@ -14,6 +14,12 @@ export interface ClientSpaceCounts {
   zones: number;
   speedPolicies: number;
   rules: number;
+  /** Règles actives : appliquées aux événements des véhicules du client. */
+  activeRules: number;
+  /** Déclenchements des règles sur les dernières 24 h. */
+  ruleExecutions24h: number;
+  /** Coupures moteur demandées par une règle, en attente de l'arrêt du véhicule. */
+  waitingRuleCuts: number;
   /** Incidents ouverts ou en cours. */
   openIncidents: number;
 }

@@ -29,7 +29,8 @@ export const SPACE_TABS: readonly SpaceTab[] = [
   { segment: "horaires", label: "Gestion des horaires", icon: CalendarClock },
   { segment: "zones", label: "Zones géographiques", icon: MapPinned },
   { segment: "vitesse", label: "Contrôle de vitesse", icon: Gauge },
-  { segment: "regles", label: "Moteur de règles", icon: Workflow },
+  // Pastille : coupures moteur demandées par une règle et en attente de l'arrêt du véhicule.
+  { segment: "regles", label: "Moteur de règles", icon: Workflow, count: (c) => c.waitingRuleCuts, alert: true },
   { segment: "conducteurs", label: "Conducteurs", icon: Contact },
   { segment: "rapports", label: "Rapports", icon: FileText },
   { segment: "incidents", label: "Incidents", icon: TriangleAlert, count: (c) => c.openIncidents, alert: true },

@@ -10,6 +10,7 @@ import { useClientSpace } from "@/hooks/api/use-client-space";
 import { formatNumber } from "@/lib/format";
 import type { ClientSpaceCounts } from "@/types/client-space";
 
+import { SpaceRuleActivity } from "./space-rule-activity";
 import { SPACE_TABS, spaceHref } from "./space-tabs";
 
 /** Résumé d'une rubrique, dans la carte de bienvenue. */
@@ -17,7 +18,7 @@ const RESUMES: Record<string, (c: ClientSpaceCounts) => string> = {
   horaires: (c) => `${c.activeSchedules} actif(s) sur ${c.schedules}`,
   zones: (c) => `${c.zones} zone(s)`,
   vitesse: (c) => `${c.speedPolicies} politique(s)`,
-  regles: (c) => `${c.rules} règle(s)`,
+  regles: (c) => `${c.activeRules} active(s) sur ${c.rules} · ${c.ruleExecutions24h} déclenchement(s) en 24 h`,
   conducteurs: (c) => `${c.drivers} conducteur(s)`,
   rapports: () => "Trajets par véhicule",
   incidents: (c) => (c.openIncidents > 0 ? `${c.openIncidents} à traiter` : "Aucun en cours"),
@@ -57,6 +58,8 @@ export function SpaceOverview({ organizationId }: { organizationId: string }) {
         />
         <StatCard icon={Truck} label="Véhicules" value={c?.vehicles} hint="Véhicules rattachés à ce client." />
       </div>
+
+      <SpaceRuleActivity organizationId={organizationId} />
 
       <Card>
         <CardHeader>

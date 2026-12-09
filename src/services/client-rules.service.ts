@@ -4,6 +4,8 @@ import type {
   Geofence,
   GeofencePayload,
   Rule,
+  RuleExecutionPage,
+  RuleExecutionParams,
   RulePayload,
   Site,
   SitePayload,
@@ -52,6 +54,20 @@ export const clientRulesService = {
   // ── Règles ─────────────────────────────────────────────────────────────────
   listRules: (organizationId?: string) => list<Rule>(PATHS.rule, organizationId),
   saveRule: (payload: RulePayload, id?: string) => save<Rule>(PATHS.rule, payload, id),
+
+  /**
+   * GET /admin/rules/executions — déclenchements des règles (migration 042) :
+   * notifications envoyées, coupure moteur (en attente de l'arrêt, envoyée…).
+   */
+  async listExecutions(params: RuleExecutionParams = {}): Promise<RuleExecutionPage> {
+    const { data } = await api.get<RuleExecutionPage>(adminPath("/rules/executions"), { params });
+    return data;
+  },
+
+  /** POST /admin/rules/cuts/:id/cancel — annule une coupure encore en attente de l'arrêt. */
+  async cancelCut(cutId: string): Promise<void> {
+    await api.post(adminPath(`/rules/cuts/${cutId}/cancel`));
+  },
 
   /** Active / désactive une zone, une politique ou une règle (jamais de suppression). */
   async toggle(kind: keyof typeof PATHS, id: string, active: boolean): Promise<void> {

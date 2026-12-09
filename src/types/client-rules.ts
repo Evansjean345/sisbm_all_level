@@ -1,3 +1,5 @@
+import type { StatusTone } from "@/components/status-badge";
+
 import type { EventType, NotificationChannel, Severity } from "./alerting";
 
 /** Organisation propriétaire, telle que l'API la joint. */
@@ -281,3 +283,98 @@ export interface Rule {
 }
 
 export type RulePayload = Omit<Rule, "id" | "organization" | "updatedAt" | "triggerCount" | "lastTriggeredAt">;
+
+// ── Exécution des règles (migration 042) ──────────────────────────────────────
+
+/** Statut d'un déclenchement : `running` = une coupure attend l'arrêt du véhicule. */
+export const RULE_EXECUTION_STATUSES = ["running", "succeeded", "partial", "failed"] as const;
+export type RuleExecutionStatus = (typeof RULE_EXECUTION_STATUSES)[number];
+
+export const ruleExecutionStatusMeta: Record<RuleExecutionStatus, { label: string; tone: StatusTone }> = {
+  running: { label: "Coupure en attente", tone: "warning" },
+  succeeded: { label: "Exécutée", tone: "success" },
+  partial: { label: "Partielle", tone: "orange" },
+  failed: { label: "Échec", tone: "danger" },
+};
+
+/** Coupure moteur demandée par une règle : envoyée seulement à l'arrêt (garde-fou de vitesse). */
+export type RuleCutStatus = "waiting" | "issued" | "failed" | "expired" | "cancelled";
+
+export const ruleCutStatusMeta: Record<RuleCutStatus, { label: string; tone: StatusTone }> = {
+  waiting: { label: "Attend l'arrêt", tone: "warning" },
+  issued: { label: "Envoyée", tone: "success" },
+  failed: { label: "Refusée", tone: "danger" },
+  expired: { label: "Expirée", tone: "neutral" },
+  cancelled: { label: "Annulée", tone: "neutral" },
+};
+
+export type RuleActionResult =
+  | {
+      type: "notify";
+      status: "queued" | "sent" | "failed" | "skipped";
+      channels: NotificationChannel[];
+      sent?: Partial<Record<NotificationChannel, number>>;
+      failed?: number;
+      note?: string;
+    }
+  | {
+      type: "cut";
+      status: RuleCutStatus;
+      cutId?: string;
+      commandId?: string | null;
+      errorCode?: string | null;
+      errorMessage?: string | null;
+      note?: string | null;
+    }
+  | { type: "ignored"; status: "skipped"; action: string };
+
+/** GET [/admin]/rules/executions — un déclenchement d'une règle. */
+export interface RuleExecution {
+  id: string;
+  rule: { id: string; name: string; trigger: EventType; severity: Severity };
+  organization: OrganizationRef;
+  vehicle: { id: string; registration: string } | null;
+  status: RuleExecutionStatus;
+  startedAt: string;
+  finishedAt: string | null;
+  context: {
+    eventCode: string;
+    eventLabel: string;
+    detail: string | null;
+    occurredAt: string;
+    speedKph: number | null;
+    location: { lat: number; lng: number } | null;
+    stoppedMinutes?: number;
+  };
+  actions: RuleActionResult[];
+  cut: {
+    id: string;
+    status: RuleCutStatus;
+    attempts: number;
+    lastErrorCode: string | null;
+    lastErrorMessage: string | null;
+    note: string | null;
+    expiresAt: string;
+    resolvedAt: string | null;
+    commandId: string | null;
+    /** `acknowledged` : coupure confirmée par le boîtier. */
+    commandStatus: string | null;
+  } | null;
+  notifications: { channel: NotificationChannel | string; status: string; count: number }[];
+}
+
+export interface RuleExecutionParams {
+  organizationId?: string;
+  ruleId?: string;
+  vehicleId?: string;
+  status?: RuleExecutionStatus;
+  from?: string;
+  to?: string;
+  page?: number;
+  perPage?: number;
+}
+
+export interface RuleExecutionPage {
+  data: RuleExecution[];
+  meta: { total: number; page: number; perPage: number; counts: Record<RuleExecutionStatus, number> };
+}

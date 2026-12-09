@@ -60,6 +60,7 @@ export const smsTemplateLabels: Record<string, string> = {
   "identity.account_suspended": "Compte suspendu",
   "alert.sms": "Alerte",
   "alert.channel_test": "Test de canal",
+  "rule.sms": "Règle déclenchée",
 };
 
 /** GET /admin/sms — une ligne `notifications` du canal `sms`. */
@@ -169,6 +170,7 @@ export const emailTemplateLabels: Record<string, string> = {
   "alert.channel_test": "Test de canal",
   "billing.subscription_reminder": "Rappel d'échéance",
   "billing.subscription_ended": "Fin de souscription",
+  "rule.email": "Règle déclenchée",
 };
 
 export interface EmailHistoryEntry {
