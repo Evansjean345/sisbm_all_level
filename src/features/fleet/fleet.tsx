@@ -7,6 +7,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { ArrowLeft, ArrowUpDown } from "lucide-react";
 
+import { useOptionalAccess } from "@/components/providers/access-provider";
 import { ErrorState } from "@/components/query-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -19,7 +20,9 @@ import { FleetAlerts } from "@/features/fleet/fleet-alerts";
 import { FleetKpis } from "@/features/fleet/fleet-kpis";
 import { FleetMapCard, type TypeFilter } from "@/features/fleet/fleet-map-card";
 import { FleetQuickLinks } from "@/features/fleet/fleet-quick-links";
+import { FleetScopeFilters } from "@/features/fleet/fleet-scope-filters";
 import {
+  ALL_FLEETS,
   ALL_ORGANIZATIONS,
   FLEET_SORTS,
   type FleetSort,
@@ -33,11 +36,15 @@ import { REPLAY_IDLE, type ReplayState } from "@/features/fleet/trip-replay";
 import { type TrackPeriod, useTrackRange } from "@/features/fleet/use-track-range";
 import { VehicleTripPanel } from "@/features/fleet/vehicle-trip-panel";
 import { useFleet, useTrack } from "@/hooks/api/use-fleet";
+import { useVehicleGroup, useVehicleGroups } from "@/hooks/api/use-groups";
 import { useVehicle } from "@/hooks/api/use-vehicles";
 import { useLiveVehicles } from "@/hooks/use-live-vehicles";
 import { toNumber } from "@/lib/format";
 import { summarizeTrack, toSegments } from "@/lib/track";
+import type { Group } from "@/types/group";
 import type { VehicleDetail } from "@/types/vehicle";
+
+const EMPTY_GROUPS: Group[] = [];
 
 interface FleetProps {
   /** Vue dédiée à un véhicule (/dashboard/fleet/[id]). */
@@ -62,8 +69,23 @@ export function Fleet({ vehicleId }: FleetProps) {
   const [hidden, setHidden] = useState<Set<FleetCategory>>(() => new Set());
   const [sideTab, setSideTab] = useState<"alerts" | "vehicles">("alerts");
   const [sort, setSort] = useState<FleetSort>("organization");
-  // Organisation affichée : dans l'URL (?org=…) pour pouvoir partager la vue.
-  const orgFilter = searchParams.get("org") ?? ALL_ORGANIZATIONS;
+  // Périmètre affiché : dans l'URL (?org=…&fleet=…) pour pouvoir partager la vue.
+  const platform = useOptionalAccess()?.isPlatform ?? false;
+  const orgFilter = (platform && searchParams.get("org")) || ALL_ORGANIZATIONS;
+  const fleetFilter = searchParams.get("fleet") ?? ALL_FLEETS;
+
+  // Flottes (groupes de véhicules) du client choisi ; aux niveaux 2 et 3, celles de l'organisation du compte.
+  const fleetsQuery = useVehicleGroups(
+    { organizationId: platform && orgFilter !== ALL_ORGANIZATIONS ? orgFilter : undefined, perPage: 100 },
+    { enabled: !single && (!platform || orgFilter !== ALL_ORGANIZATIONS) },
+  );
+  const fleets = fleetsQuery.data?.data ?? EMPTY_GROUPS;
+  // Membres de la flotte choisie (GET /vehicle-groups/:id).
+  const fleetDetail = useVehicleGroup(fleetFilter === ALL_FLEETS ? undefined : fleetFilter);
+  const fleetMembers = useMemo(
+    () => (fleetDetail.data ? new Set(fleetDetail.data.members.map((m) => m.id)) : null),
+    [fleetDetail.data],
+  );
 
   const fetchedVehicles: VehicleDetail[] = useMemo(() => {
     if (!single) return fleet.vehicles;
@@ -73,11 +95,15 @@ export function Fleet({ vehicleId }: FleetProps) {
   const allVehicles = useLiveVehicles(fetchedVehicles);
 
   const organizations = useMemo(() => fleetOrganizations(allVehicles), [allVehicles]);
-  // Véhicules de l'organisation choisie : base des KPI, des alertes, de la légende et de la carte.
-  const orgVehicles = useMemo(
-    () => (orgFilter === ALL_ORGANIZATIONS ? allVehicles : allVehicles.filter((v) => organizationKey(v) === orgFilter)),
-    [allVehicles, orgFilter],
+  // Véhicules du périmètre (client, puis flotte) : base des KPI, des alertes, de la légende et de la carte.
+  const inScope = useCallback(
+    (v: VehicleDetail) =>
+      (orgFilter === ALL_ORGANIZATIONS || organizationKey(v) === orgFilter) &&
+      (fleetFilter === ALL_FLEETS || !fleetMembers || fleetMembers.has(v.id)),
+    [orgFilter, fleetFilter, fleetMembers],
   );
+  const orgVehicles = useMemo(() => allVehicles.filter(inScope), [allVehicles, inScope]);
+  const scoped = orgFilter !== ALL_ORGANIZATIONS || fleetFilter !== ALL_FLEETS;
 
   const visibleVehicles = useMemo(
     () =>
@@ -85,13 +111,13 @@ export function Fleet({ vehicleId }: FleetProps) {
         allVehicles.filter(
           (v) =>
             v.id === selectedId ||
-            ((orgFilter === ALL_ORGANIZATIONS || organizationKey(v) === orgFilter) &&
+            (inScope(v) &&
               (typeFilter === "all" || v.vehicleType === typeFilter) &&
               !hidden.has(CATEGORY_OF[fleetState(v)])),
         ),
         sort,
       ),
-    [allVehicles, orgFilter, typeFilter, hidden, selectedId, sort],
+    [allVehicles, inScope, typeFilter, hidden, selectedId, sort],
   );
 
   const alerts = useMemo(() => deriveAlerts(orgVehicles), [orgVehicles]);
@@ -126,14 +152,29 @@ export function Fleet({ vehicleId }: FleetProps) {
     [single, searchParams, router, pathname],
   );
 
-  function changeOrganization(id: string) {
+  function replaceParams(update: (params: URLSearchParams) => void) {
     const params = new URLSearchParams(searchParams.toString());
-    if (id === ALL_ORGANIZATIONS) params.delete("org");
-    else params.set("org", id);
-    // Le véhicule suivi reste sélectionné seulement s'il appartient à l'organisation choisie.
-    if (selected && id !== ALL_ORGANIZATIONS && organizationKey(selected) !== id) params.delete("vehicle");
+    update(params);
     const qs = params.toString();
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  }
+
+  function changeOrganization(id: string) {
+    replaceParams((params) => {
+      if (id === ALL_ORGANIZATIONS) params.delete("org");
+      else params.set("org", id);
+      // Les flottes appartiennent à un client : changer de client remet la flotte à « toutes ».
+      params.delete("fleet");
+      // Le véhicule suivi reste sélectionné seulement s'il appartient à l'organisation choisie.
+      if (selected && id !== ALL_ORGANIZATIONS && organizationKey(selected) !== id) params.delete("vehicle");
+    });
+  }
+
+  function changeFleet(id: string) {
+    replaceParams((params) => {
+      if (id === ALL_FLEETS) params.delete("fleet");
+      else params.set("fleet", id);
+    });
   }
 
   function toggleCategory(category: FleetCategory) {
@@ -150,6 +191,12 @@ export function Fleet({ vehicleId }: FleetProps) {
     else fleet.refetch();
     void track.refetch();
   };
+
+  const fleetName = fleetFilter === ALL_FLEETS ? null : (fleets.find((g) => g.id === fleetFilter)?.name ?? null);
+  let scopeLabel = `${organizations.length} organisation${organizations.length > 1 ? "s" : ""}`;
+  if (orgFilter !== ALL_ORGANIZATIONS) scopeLabel = organizations.find((o) => o.id === orgFilter)?.name ?? "";
+  if (fleetName)
+    scopeLabel = scopeLabel && orgFilter !== ALL_ORGANIZATIONS ? `${scopeLabel} · ${fleetName}` : fleetName;
 
   const tripPanel = selected ? (
     <VehicleTripPanel
@@ -196,11 +243,23 @@ export function Fleet({ vehicleId }: FleetProps) {
           </Button>
         </div>
       ) : (
-        <FleetKpis
-          vehicles={orgVehicles}
-          total={orgFilter === ALL_ORGANIZATIONS ? fleet.total : orgVehicles.length}
-          loading={fleet.isPending}
-        />
+        <>
+          <FleetKpis
+            vehicles={orgVehicles}
+            total={scoped ? orgVehicles.length : fleet.total}
+            loading={fleet.isPending}
+          />
+          <FleetScopeFilters
+            showOrganization={platform}
+            organizations={organizations}
+            organizationFilter={orgFilter}
+            onOrganizationChange={changeOrganization}
+            fleets={fleets}
+            fleetsLoading={fleetsQuery.isPending && fleetsQuery.fetchStatus !== "idle"}
+            fleetFilter={fleetFilter}
+            onFleetChange={changeFleet}
+          />
+        </>
       )}
 
       <div className="grid gap-4 xl:h-[calc(100dvh-var(--dashboard-header-height)-12rem)] xl:min-h-[600px] xl:grid-cols-[minmax(0,1fr)_380px]">
@@ -210,9 +269,7 @@ export function Fleet({ vehicleId }: FleetProps) {
           compact={single}
           allVehicles={orgVehicles}
           vehicles={visibleVehicles}
-          organizations={organizations}
-          organizationFilter={orgFilter}
-          onOrganizationFilterChange={changeOrganization}
+          focusKey={`${orgFilter}:${fleetFilter}:${fleetMembers ? "ok" : "…"}`}
           selectedId={selectedId}
           onSelect={(id) => select(id)}
           track={trackData}
@@ -254,11 +311,7 @@ export function Fleet({ vehicleId }: FleetProps) {
             <CardContent className="flex min-h-0 flex-1 flex-col gap-2 px-0">
               {sideTab === "vehicles" && !fleet.isPending && !fleet.isError ? (
                 <div className="flex items-center justify-between gap-2 px-4">
-                  <span className="text-muted-foreground text-xs">
-                    {orgFilter === ALL_ORGANIZATIONS
-                      ? `${organizations.length} organisation${organizations.length > 1 ? "s" : ""}`
-                      : (organizations.find((o) => o.id === orgFilter)?.name ?? "")}
-                  </span>
+                  <span className="text-muted-foreground text-xs">{scopeLabel}</span>
                   <Select value={sort} onValueChange={(v) => setSort(v as FleetSort)}>
                     <SelectTrigger size="sm" aria-label="Trier les véhicules">
                       <ArrowUpDown className="size-3.5 text-muted-foreground" />
@@ -294,8 +347,8 @@ export function Fleet({ vehicleId }: FleetProps) {
                       vehicles={visibleVehicles}
                       selectedId={selectedId}
                       onSelect={(id) => select(id)}
-                      groupByOrganization={sort === "organization" && orgFilter === ALL_ORGANIZATIONS}
-                      showOrganization={orgFilter === ALL_ORGANIZATIONS}
+                      groupByOrganization={sort === "organization" && orgFilter === ALL_ORGANIZATIONS && platform}
+                      showOrganization={orgFilter === ALL_ORGANIZATIONS && platform}
                     />
                   )}
                 </div>

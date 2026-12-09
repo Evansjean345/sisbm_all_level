@@ -5,7 +5,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "cn";
 import type { Map as LeafletMap } from "leaflet";
 import {
-  Building2,
   Crosshair,
   ExternalLink,
   Layers,
@@ -27,7 +26,6 @@ import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { FleetMap } from "@/features/fleet/fleet-map";
-import { ALL_ORGANIZATIONS, type FleetOrganization } from "@/features/fleet/fleet-sort";
 import {
   CATEGORY_OF,
   FLEET_CATEGORIES,
@@ -49,10 +47,8 @@ interface FleetMapCardProps extends Omit<FleetMapProps, "basemap" | "onMapReady"
   onTypeFilterChange: (value: TypeFilter) => void;
   hiddenCategories: Set<FleetCategory>;
   onToggleCategory: (category: FleetCategory) => void;
-  /** Organisations de la flotte (le filtre n'apparaît qu'à partir de deux). */
-  organizations?: FleetOrganization[];
-  organizationFilter?: string;
-  onOrganizationFilterChange?: (id: string) => void;
+  /** Change quand le périmètre (client, flotte) change : la carte se recentre sur ses véhicules. */
+  focusKey?: string;
   refreshing: boolean;
   onRefresh: () => void;
   /** Masque la recherche et les filtres (vue d'un seul véhicule). */
@@ -195,9 +191,7 @@ export function FleetMapCard({
   onTypeFilterChange,
   hiddenCategories,
   onToggleCategory,
-  organizations = [],
-  organizationFilter = ALL_ORGANIZATIONS,
-  onOrganizationFilterChange,
+  focusKey,
   refreshing,
   onRefresh,
   compact = false,
@@ -233,16 +227,16 @@ export function FleetMapCard({
   const selected = allVehicles.find((v) => v.id === mapProps.selectedId) ?? null;
   const active = allVehicles.length - counts.offline;
 
-  // Recentre la carte sur les véhicules de l'organisation choisie.
+  // Recentre la carte sur les véhicules du périmètre choisi (client, flotte).
   const vehiclesRef = useRef(mapProps.vehicles);
   vehiclesRef.current = mapProps.vehicles;
-  const organisationCentree = useRef(organizationFilter);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: déclenché par le changement d'organisation uniquement
+  const perimetreCentre = useRef(focusKey);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: déclenché par le changement de périmètre uniquement
   useEffect(() => {
-    if (organisationCentree.current === organizationFilter) return;
-    organisationCentree.current = organizationFilter;
+    if (perimetreCentre.current === focusKey) return;
+    perimetreCentre.current = focusKey;
     recenterOn(vehiclesRef.current);
-  }, [organizationFilter]);
+  }, [focusKey]);
 
   function recenter() {
     recenterOn(mapProps.vehicles);
@@ -290,33 +284,9 @@ export function FleetMapCard({
             <LocationCard vehicles={allVehicles} selected={selected} onSelect={mapProps.onSelect} compact={compact} />
           </div>
 
-          {/* Haut droite : organisation et catégorie de véhicule */}
+          {/* Haut droite : catégorie de véhicule */}
           {!compact ? (
-            <div className="absolute top-3 right-3 z-10 flex flex-col items-end gap-2">
-              {organizations.length > 1 && onOrganizationFilterChange ? (
-                <Select value={organizationFilter} onValueChange={onOrganizationFilterChange}>
-                  <SelectTrigger className="max-w-56 bg-popover shadow-md" aria-label="Organisation">
-                    <Building2 className="text-muted-foreground" />
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent position="popper" align="end" className="max-h-80">
-                    <SelectGroup>
-                      <SelectItem value={ALL_ORGANIZATIONS}>
-                        Toutes les organisations
-                        <span className="ml-auto pl-3 text-muted-foreground tabular-nums">
-                          {organizations.reduce((n, o) => n + o.count, 0)}
-                        </span>
-                      </SelectItem>
-                      {organizations.map((o) => (
-                        <SelectItem key={o.id} value={o.id}>
-                          <span className="truncate">{o.name}</span>
-                          <span className="ml-auto pl-3 text-muted-foreground tabular-nums">{o.count}</span>
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-              ) : null}
+            <div className="absolute top-3 right-3 z-10">
               <Select value={typeFilter} onValueChange={(v) => onTypeFilterChange(v as TypeFilter)}>
                 <SelectTrigger className="bg-popover shadow-md" aria-label="Catégorie de véhicule">
                   <SelectValue />

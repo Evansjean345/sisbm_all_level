@@ -8,6 +8,7 @@ import type { VehicleDetail } from "@/types/vehicle";
  */
 
 export const ALL_ORGANIZATIONS = "all";
+export const ALL_FLEETS = "all";
 export const NO_ORGANIZATION = "none";
 
 export const FLEET_SORTS = [
