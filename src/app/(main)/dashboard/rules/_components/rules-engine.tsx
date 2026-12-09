@@ -40,6 +40,7 @@ import {
 import {
   Field,
   FieldDescription,
+  FieldError,
   FieldGroup,
   FieldLabel,
   FieldLegend,
@@ -131,7 +132,7 @@ const FIELD_LABELS: Record<RuleField, { label: string; placeholder: string }> =
       label: "Vitesse de conduite",
       placeholder: String(GENERAL_SPEED_LIMIT_KPH),
     },
-    // Vitesse de conduite supérieure ou égale à la limite d'une politique du Contrôle de vitesse.
+    // Vitesse de conduite supérieure à / égale à la limite d'une politique du Contrôle de vitesse.
     speed_policy: {
       label: "Vitesse de conduite",
       placeholder: "Choisir une limite du Contrôle de vitesse",
@@ -155,16 +156,21 @@ const FIELD_LABELS: Record<RuleField, { label: string; placeholder: string }> =
     },
   };
 
-/** Condition par défaut d'une règle : son champ et son premier opérateur (valeur à choisir). */
+/**
+ * Condition par défaut d'une règle : son champ et son premier opérateur, ou
+ * l'opérateur demandé (pour une condition ajoutée, un opérateur encore libre).
+ * La valeur reste à choisir.
+ */
 function defaultRuleCondition(
   trigger: EventType,
+  operator?: RuleOperator,
 ): Rule["conditions"][number] | null {
   if (!isRuleTrigger(trigger)) return null;
   const { field, operators } = RULE_CONDITIONS[trigger];
   return {
     id: localId(),
     field,
-    operator: operators[0] ?? DEFAULT_RULE_OPERATOR_BY_FIELD[field],
+    operator: operator ?? operators[0] ?? DEFAULT_RULE_OPERATOR_BY_FIELD[field],
     value: "",
     target: { type: "all" },
   };
@@ -218,7 +224,7 @@ const FEMININE_OPERATOR_LABELS: Partial<Record<RuleOperator, string>> = {
   neq: "différente de",
 };
 
-/** Opérateur en toutes lettres, accordé au critère : « Vitesse de conduite supérieure ou égale à ». */
+/** Opérateur en toutes lettres, accordé au critère : « Vitesse de conduite supérieure à ». */
 function operatorLabel(field: RuleField, operator: RuleOperator): string {
   return (FEMININE_FIELDS.has(field) ? FEMININE_OPERATOR_LABELS[operator] : undefined) ?? OPERATOR_LABELS[operator];
 }
@@ -863,24 +869,89 @@ function normalizeRuleConditionOperator(
 
 /**
  * Opérateur affiché dans la ligne de condition, toujours sous forme de liste
- * (même quand la règle n'en propose qu'un, comme « supérieure ou égale à »
- * pour la vitesse de conduite). Le site n'en affiche pas : l'entrée ou la
- * sortie est dans la règle.
+ * (vitesse de conduite : « supérieure à » / « égale à »). Le site n'en
+ * affiche pas : l'entrée ou la sortie est dans la règle.
  */
 function showsRuleConditionOperator(field: RuleField, trigger: EventType): boolean {
   return field !== "site" && getRuleOperatorsForField(field, trigger).length > 0;
 }
 
-/** Opérateur d'une condition : liste des opérateurs autorisés pour la règle. */
+/**
+ * Un opérateur de la règle par condition : les opérateurs déjà pris par les
+ * AUTRES conditions sur le même critère (ex. « supérieur à » pris, la
+ * condition suivante ne peut utiliser que « égal à » ou « inférieur à »).
+ */
+function ruleOperatorsTakenByOthers(
+  conditions: Rule["conditions"],
+  index: number,
+  field: RuleField,
+): RuleOperator[] {
+  return conditions
+    .filter((c, j) => j !== index && c.field === field)
+    .map((c) => c.operator);
+}
+
+/** Premier critère de la règle qui a encore un opérateur libre, avec cet opérateur. */
+function nextFreeRuleOperator(
+  conditions: Rule["conditions"],
+  trigger: EventType,
+): RuleOperator | null {
+  for (const field of getRuleFieldsForEvent(trigger)) {
+    const taken = ruleOperatorsTakenByOthers(conditions, -1, field);
+    const free = getRuleOperatorsForField(field, trigger).find(
+      (o) => !taken.includes(o),
+    );
+    if (free) return free;
+  }
+  return null;
+}
+
+/** Deux conditions utilisent-elles le même opérateur sur le même critère ? */
+function hasDuplicateRuleOperators(conditions: Rule["conditions"]): boolean {
+  const keys = conditions.map((c) => `${c.field}:${c.operator}`);
+  return new Set(keys).size !== keys.length;
+}
+
+/** Une seule condition par opérateur : retire les conditions qui en réutilisent un (la première est gardée). */
+function keepOneConditionPerOperator(
+  conditions: Rule["conditions"],
+): Rule["conditions"] {
+  const seen = new Set<string>();
+  return conditions.filter((c) => {
+    const key = `${c.field}:${c.operator}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+/** Pourquoi « Ajouter une condition » est désactivé : tous les opérateurs de la règle sont utilisés. */
+function noFreeRuleOperatorMessage(trigger: EventType): string {
+  const fields = getRuleFieldsForEvent(trigger);
+  const operators = fields.flatMap((field) =>
+    getRuleOperatorsForField(field, trigger).map((o) => operatorLabel(field, o)),
+  );
+  if (operators.length <= 1 || fields.every((f) => f === "site")) {
+    return "Cette règle n'a qu'un opérateur : elle n'a qu'une condition.";
+  }
+  return `Tous les opérateurs de la règle sont utilisés (${operators.join(", ")}) : une condition par opérateur.`;
+}
+
+/**
+ * Opérateur d'une condition : liste des opérateurs de la règle, sans ceux
+ * déjà pris par une autre condition.
+ */
 function RuleConditionOperator({
   field,
   trigger,
   operator,
+  taken,
   onChange,
 }: {
   field: RuleField;
   trigger: EventType;
   operator: RuleOperator;
+  taken: readonly RuleOperator[];
   onChange: (operator: RuleOperator) => void;
 }) {
   if (!showsRuleConditionOperator(field, trigger)) return null;
@@ -891,11 +962,13 @@ function RuleConditionOperator({
       </SelectTrigger>
       <SelectContent position="popper">
         <SelectGroup>
-          {getRuleOperatorsForField(field, trigger).map((o) => (
-            <SelectItem key={o} value={o}>
-              {operatorLabel(field, o)}
-            </SelectItem>
-          ))}
+          {getRuleOperatorsForField(field, trigger)
+            .filter((o) => o === operator || !taken.includes(o))
+            .map((o) => (
+              <SelectItem key={o} value={o}>
+                {operatorLabel(field, o)}
+              </SelectItem>
+            ))}
         </SelectGroup>
       </SelectContent>
     </Select>
@@ -1513,6 +1586,9 @@ function RuleDialog({
   const set = <K extends keyof RulePayload>(k: K, v: RulePayload[K]) =>
     setForm((f) => (f ? { ...f, [k]: v } : f));
   const fieldsForEvent = getRuleFieldsForEvent(form.trigger);
+  // Un opérateur de la règle par condition.
+  const freeOperator = nextFreeRuleOperator(form.conditions, form.trigger);
+  const duplicateOperators = hasDuplicateRuleOperators(form.conditions);
   const conditionOptionSources: Partial<Record<RuleField, RuleOptionSource>> = {
     // Vitesse de conduite : limites ACTIVES du Contrôle de vitesse de ce client.
     speed_policy: {
@@ -1621,8 +1697,10 @@ function RuleDialog({
         };
       });
     const defaultCondition = defaultRuleCondition(trigger);
+    // Un opérateur par condition : celles qui retombent sur un opérateur déjà pris sont retirées.
+    const uniques = keepOneConditionPerOperator(kept);
     const conditions =
-      kept.length === 0 && defaultCondition ? [defaultCondition] : kept;
+      uniques.length === 0 && defaultCondition ? [defaultCondition] : uniques;
     const actions = normalizeRuleNotificationActions(trigger, form.actions);
     // On ne prévient que si une condition renseignée est perdue (la vitesse est fixe : rien n'est perdu).
     const removedCount = form.conditions.filter(
@@ -1748,9 +1826,10 @@ function RuleDialog({
               2. Et que toutes ces conditions sont vraies
             </FieldLegend>
             <p className="text-muted-foreground text-xs">
-              Chaque règle a sa condition (obligatoire). Ajoutez-en d’autres
-              pour viser un véhicule ou une flotte précis ; toutes les
-              conditions doivent être vraies.
+              Chaque règle a sa condition (obligatoire). Chaque condition
+              utilise un opérateur de la règle : ajoutez une condition pour
+              utiliser un autre opérateur (par exemple supérieur à 10 min et
+              inférieur à 30 min). Toutes les conditions doivent être vraies.
             </p>
             {form.conditions.map((c, i) => (
               <div
@@ -1770,10 +1849,15 @@ function RuleDialog({
                       form.conditions.map((x, j) => {
                         if (j !== i) return x;
                         const field = v as RuleField;
+                        const taken = ruleOperatorsTakenByOthers(
+                          form.conditions,
+                          i,
+                          field,
+                        );
                         const operators = getRuleOperatorsForField(
                           field,
                           form.trigger,
-                        );
+                        ).filter((o) => !taken.includes(o));
                         return {
                           ...x,
                           field,
@@ -1807,6 +1891,11 @@ function RuleDialog({
                   field={c.field}
                   trigger={form.trigger}
                   operator={c.operator}
+                  taken={ruleOperatorsTakenByOthers(
+                    form.conditions,
+                    i,
+                    c.field,
+                  )}
                   onChange={(operator) =>
                     set(
                       "conditions",
@@ -1886,20 +1975,38 @@ function RuleDialog({
                 </Button>
               </div>
             ))}
+            {duplicateOperators ? (
+              <FieldError>
+                Deux conditions utilisent le même opérateur : changez
+                l’opérateur de l’une d’elles ou retirez-la.
+              </FieldError>
+            ) : null}
             {fieldsForEvent.length > 0 ? (
-              <Button
-                variant="outline"
-                size="sm"
-                className="w-fit"
-                onClick={() => {
-                  const condition = defaultRuleCondition(form.trigger);
-                  if (!condition) return;
-                  set("conditions", [...form.conditions, condition]);
-                }}
-              >
-                <Plus data-icon="inline-start" />
-                Ajouter une condition
-              </Button>
+              <div className="flex flex-col gap-1">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="w-fit"
+                  disabled={!freeOperator}
+                  onClick={() => {
+                    if (!freeOperator) return;
+                    const condition = defaultRuleCondition(
+                      form.trigger,
+                      freeOperator,
+                    );
+                    if (!condition) return;
+                    set("conditions", [...form.conditions, condition]);
+                  }}
+                >
+                  <Plus data-icon="inline-start" />
+                  Ajouter une condition
+                </Button>
+                {freeOperator ? null : (
+                  <FieldDescription>
+                    {noFreeRuleOperatorMessage(form.trigger)}
+                  </FieldDescription>
+                )}
+              </div>
             ) : (
               <FieldDescription>
                 Aucun réglage configurable n'est disponible pour cet événement.
@@ -2064,7 +2171,7 @@ function RuleDialog({
             Annuler
           </Button>
           <Button
-            disabled={save.isPending}
+            disabled={save.isPending || duplicateOperators}
             onClick={() =>
               save.mutate(
                 { payload: form, id: rule?.id },

@@ -164,8 +164,11 @@ export type RuleOperator = (typeof RULE_OPERATORS)[number];
 
 export const RULE_OPERATORS_BY_FIELD: Record<RuleField, readonly RuleOperator[]> = {
   speed: ["gt", "lt", "eq", "neq"],
-  /** Vitesse de conduite ≥ limite de la politique choisie dans « Contrôle de vitesse ». */
-  speed_policy: ["gte"],
+  /**
+   * Vitesse de conduite supérieure à / égale à la limite de la politique
+   * choisie dans « Contrôle de vitesse » : une condition par opérateur.
+   */
+  speed_policy: ["gt", "eq"],
   zone: ["eq", "neq"],
   time: ["in", "outside"],
   duration: ["gt", "lt", "eq", "neq"],
@@ -178,7 +181,7 @@ export const RULE_OPERATORS_BY_FIELD: Record<RuleField, readonly RuleOperator[]>
 
 /** Condition de chacune des 7 règles : champ comparé et opérateurs autorisés (API, `RULE_CONDITIONS`). */
 export const RULE_CONDITIONS: Record<RuleTrigger, { field: RuleField; operators: readonly RuleOperator[] }> = {
-  overspeed: { field: "speed_policy", operators: ["gte"] },
+  overspeed: { field: "speed_policy", operators: ["gt", "eq"] },
   geofence_exit: { field: "zone", operators: ["eq", "neq"] },
   geofence_entry: { field: "zone", operators: ["eq", "neq"] },
   site_entry: { field: "site", operators: ["eq"] },
@@ -189,7 +192,7 @@ export const RULE_CONDITIONS: Record<RuleTrigger, { field: RuleField; operators:
 
 export const DEFAULT_RULE_OPERATOR_BY_FIELD: Record<RuleField, RuleOperator> = {
   speed: "gt",
-  speed_policy: "gte",
+  speed_policy: "gt",
   zone: "eq",
   time: "outside",
   duration: "gt",
