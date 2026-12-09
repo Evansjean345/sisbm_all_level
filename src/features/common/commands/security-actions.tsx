@@ -21,7 +21,7 @@ interface SecurityActionsProps {
 
 /**
  * Immobilisation (S20 1,1) et rétablissement (S20 0,0) d'un véhicule.
- * Passe par /security/* (garde-fou de vitesse, fraîcheur de position,
+ * Passe par /security/* (garde-fou de vitesse, sans position exigée,
  * traçabilité), puis synchronise les commandes du boîtier.
  */
 export function SecurityActions({
@@ -76,7 +76,7 @@ export function SecurityActions({
         onOpenChange={(open) => !open && setDialog(null)}
         title="Immobiliser le véhicule"
         description="Coupe l'huile et l'alimentation (S20 1,1) via le contrôle de sécurité."
-        warning="Le véhicule doit être à l'arrêt avec une position de moins de 2 minutes. Assurez-vous que personne n'est en danger."
+        warning="Aucune position n'est exigée. Si le véhicule roule à plus de 5 km/h, la coupure est refusée. Assurez-vous que personne n'est en danger."
         confirmLabel="Immobiliser"
         destructive
         pending={immobilize.isPending}

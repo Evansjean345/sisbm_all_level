@@ -24,8 +24,8 @@ import type { GroupCommandResult } from "@/types/command";
 
 /**
  * Coupure / rétablissement IMMÉDIAT de toute une flotte. Chaque véhicule
- * passe par les mêmes garde-fous qu'une commande unitaire (vitesse,
- * fraîcheur de position, une commande en vol par boîtier) : le résultat
+ * passe par les mêmes garde-fous qu'une commande unitaire (vitesse quand
+ * elle est connue, une commande en vol par boîtier) : le résultat
  * est donc donné véhicule par véhicule.
  */
 export function GroupSecurityActions({
@@ -82,7 +82,7 @@ export function GroupSecurityActions({
         onOpenChange={(open) => !open && setDialog(null)}
         title={`Immobiliser ${groupName}`}
         description={`Coupure moteur (S20 1,1) envoyée à chacun des ${membersCount} véhicule(s) de la flotte.`}
-        warning="Les véhicules en mouvement ou sans position récente sont refusés un par un. Une coupure manuelle n'est jamais levée par un calendrier."
+        warning="Les véhicules en mouvement sont refusés un par un ; aucune position n'est exigée. Une coupure manuelle n'est jamais levée par un calendrier."
         confirmLabel="Immobiliser la flotte"
         destructive
         pending={immobilize.isPending}
