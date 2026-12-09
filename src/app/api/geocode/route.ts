@@ -6,7 +6,10 @@ const CACHE_TTL_MS = 24 * 60 * 60 * 1_000;
 const MAX_CACHE_ENTRIES = 256;
 const AUTH_TOKEN_COOKIE = "sisbm_token";
 
-const resultCache = new Map<string, { expiresAt: number; results: PlaceSearchResult[] }>();
+const resultCache = new Map<
+  string,
+  { expiresAt: number; results: PlaceSearchResult[] }
+>();
 let nextRequestAt = 0;
 let requestQueue: Promise<void> = Promise.resolve();
 
@@ -15,7 +18,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function jsonResponse(body: unknown, status = 200) {
-  return Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
+  return Response.json(body, {
+    status,
+    headers: { "Cache-Control": "no-store" },
+  });
 }
 
 function getCachedResults(key: string) {
@@ -38,7 +44,9 @@ function cacheResults(key: string, results: PlaceSearchResult[]) {
 
 async function waitForRequestSlot() {
   const previous = requestQueue;
-  let release: () => void = () => {};
+  let release: () => void = () => {
+    // Remplacée juste après par le resolve de la nouvelle file d'attente.
+  };
   requestQueue = new Promise<void>((resolve) => {
     release = resolve;
   });
@@ -46,7 +54,8 @@ async function waitForRequestSlot() {
 
   try {
     const delay = Math.max(0, nextRequestAt - Date.now());
-    if (delay > 0) await new Promise<void>((resolve) => setTimeout(resolve, delay));
+    if (delay > 0)
+      await new Promise<void>((resolve) => setTimeout(resolve, delay));
     nextRequestAt = Date.now() + MIN_REQUEST_INTERVAL_MS;
   } finally {
     release();
@@ -58,7 +67,10 @@ export async function POST(request: Request) {
   if (origin) {
     try {
       if (new URL(origin).origin !== new URL(request.url).origin) {
-        return jsonResponse({ error: "Origine de requête non autorisée." }, 403);
+        return jsonResponse(
+          { error: "Origine de requête non autorisée." },
+          403,
+        );
       }
     } catch {
       return jsonResponse({ error: "Origine de requête invalide." }, 403);
@@ -73,7 +85,11 @@ export async function POST(request: Request) {
         const [name, ...value] = cookie.trim().split("=");
         return name === AUTH_TOKEN_COOKIE && value.join("=").length > 0;
       }) ?? false;
-  if (!hasSessionCookie) return jsonResponse({ error: "Connectez-vous pour rechercher un lieu." }, 401);
+  if (!hasSessionCookie)
+    return jsonResponse(
+      { error: "Connectez-vous pour rechercher un lieu." },
+      401,
+    );
 
   let body: unknown;
   try {
@@ -88,15 +104,24 @@ export async function POST(request: Request) {
 
   const query = body.query.trim();
   if (query.length < 2 || query.length > 160) {
-    return jsonResponse({ error: "Le lieu doit contenir entre 2 et 160 caractères." }, 400);
+    return jsonResponse(
+      { error: "Le lieu doit contenir entre 2 et 160 caractères." },
+      400,
+    );
   }
 
   const baseUrl = process.env.NOMINATIM_BASE_URL || DEFAULT_NOMINATIM_BASE_URL;
   let searchUrl: URL;
   try {
-    searchUrl = new URL("search", baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`);
+    searchUrl = new URL(
+      "search",
+      baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`,
+    );
   } catch {
-    return jsonResponse({ error: "L’adresse du service de recherche est invalide." }, 500);
+    return jsonResponse(
+      { error: "L’adresse du service de recherche est invalide." },
+      500,
+    );
   }
 
   searchUrl.searchParams.set("q", query);
@@ -127,12 +152,18 @@ export async function POST(request: Request) {
     });
   } catch (error) {
     console.error("Nominatim search request failed.", error);
-    return jsonResponse({ error: "Le service de recherche de lieux est indisponible." }, 502);
+    return jsonResponse(
+      { error: "Le service de recherche de lieux est indisponible." },
+      502,
+    );
   }
 
   if (!upstream.ok) {
     console.error(`Nominatim returned HTTP ${upstream.status}.`);
-    return jsonResponse({ error: "Le service de recherche de lieux a refusé la requête." }, 502);
+    return jsonResponse(
+      { error: "Le service de recherche de lieux a refusé la requête." },
+      502,
+    );
   }
 
   let payload: unknown;
@@ -140,11 +171,17 @@ export async function POST(request: Request) {
     payload = await upstream.json();
   } catch (error) {
     console.error("Nominatim returned invalid JSON.", error);
-    return jsonResponse({ error: "La réponse du service de recherche est invalide." }, 502);
+    return jsonResponse(
+      { error: "La réponse du service de recherche est invalide." },
+      502,
+    );
   }
 
   if (!Array.isArray(payload)) {
-    return jsonResponse({ error: "La réponse du service de recherche est invalide." }, 502);
+    return jsonResponse(
+      { error: "La réponse du service de recherche est invalide." },
+      502,
+    );
   }
 
   const results = payload.flatMap((place: unknown): PlaceSearchResult[] => {
@@ -165,10 +202,14 @@ export async function POST(request: Request) {
     return [
       {
         id:
-          typeof place.place_id === "number" || typeof place.place_id === "string"
+          typeof place.place_id === "number" ||
+          typeof place.place_id === "string"
             ? String(place.place_id)
             : `${lat},${lng}`,
-        name: typeof place.name === "string" && place.name ? place.name : displayName.split(",")[0],
+        name:
+          typeof place.name === "string" && place.name
+            ? place.name
+            : displayName.split(",")[0],
         displayName,
         lat,
         lng,
