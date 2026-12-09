@@ -81,6 +81,7 @@ import {
   useRules,
   useSaveRule,
   useSites,
+  useSpeedPolicies,
   useToggleClientRule,
 } from "@/hooks/api/use-client-rules";
 import { useVehicleGroups } from "@/hooks/api/use-groups";
@@ -117,6 +118,7 @@ import {
   type RuleField,
   type RuleOperator,
   type RulePayload,
+  type SpeedPolicy,
 } from "@/types/client-rules";
 import type { Group } from "@/types/group";
 import type { Vehicle } from "@/types/vehicle";
@@ -129,9 +131,10 @@ const FIELD_LABELS: Record<RuleField, { label: string; placeholder: string }> =
       label: "Vitesse de conduite",
       placeholder: String(GENERAL_SPEED_LIMIT_KPH),
     },
+    // Vitesse de conduite ≥ limite d'une politique du Contrôle de vitesse.
     speed_policy: {
-      label: "Politique de vitesse",
-      placeholder: "Choisir une politique",
+      label: "Vitesse de conduite ≥",
+      placeholder: "Choisir une limite du Contrôle de vitesse",
     },
     zone: { label: "Zone", placeholder: "Choisir une zone" },
     time: { label: "Heure", placeholder: "22:00-05:00" },
@@ -152,7 +155,7 @@ const FIELD_LABELS: Record<RuleField, { label: string; placeholder: string }> =
     },
   };
 
-/** Condition par défaut d'une règle : son champ, son premier opérateur, la limitation générale pour la vitesse. */
+/** Condition par défaut d'une règle : son champ et son premier opérateur (valeur à choisir). */
 function defaultRuleCondition(
   trigger: EventType,
 ): Rule["conditions"][number] | null {
@@ -162,7 +165,7 @@ function defaultRuleCondition(
     id: localId(),
     field,
     operator: operators[0] ?? DEFAULT_RULE_OPERATOR_BY_FIELD[field],
-    value: field === "speed" ? String(GENERAL_SPEED_LIMIT_KPH) : "",
+    value: "",
     target: { type: "all" },
   };
 }
@@ -184,8 +187,19 @@ const TARGET_LABELS: Record<ConditionTargetType, string> = {
   fleet: "Flotte",
 };
 
+/** Portée d'une politique de vitesse, telle qu'elle s'affiche dans la liste. */
+const SPEED_SCOPE_LABELS: Record<
+  SpeedPolicy["scope"],
+  (p: Pick<SpeedPolicy, "vehicleIds">) => string
+> = {
+  global: () => "tous les véhicules",
+  zone: () => "dans sa zone",
+  vehicle: (p) => `${p.vehicleIds.length} véhicule(s)`,
+};
+
 const OPERATOR_LABELS: Record<RuleOperator, string> = {
   gt: "supérieur à",
+  gte: "supérieure ou égale à",
   lt: "inférieur à",
   eq: "égal à",
   neq: "différent de",
@@ -262,6 +276,7 @@ function RuleConditionValue({
     labels?: string[],
   ) => void;
 }) {
+  // Ancienne règle « vitesse de conduite » (limitation générale) : à remplacer par une politique.
   if (trigger === "overspeed" && field === "speed") {
     return (
       <div className="flex min-h-9 min-w-0 items-center gap-2 rounded-md border border-dashed px-3 text-sm">
@@ -269,7 +284,7 @@ function RuleConditionValue({
           {GENERAL_SPEED_LIMIT_KPH} km/h
         </span>
         <span className="truncate text-muted-foreground">
-          · limitation générale
+          · limitation générale (à remplacer)
         </span>
       </div>
     );
@@ -827,10 +842,7 @@ function normalizeRuleConditionOperator(
         operator:
           operators[0] ?? DEFAULT_RULE_OPERATOR_BY_FIELD[condition.field],
       };
-  // Vitesse de conduite : toujours comparée à la limitation générale.
-  return trigger === "overspeed" && normalized.field === "speed"
-    ? { ...normalized, value: String(GENERAL_SPEED_LIMIT_KPH) }
-    : normalized;
+  return normalized;
 }
 
 function hasRuleConditionOperatorChoices(
@@ -877,6 +889,10 @@ function ruleConditionText(
   }
   if (condition.field === "site") {
     return `${lowercaseField ? fieldLabel.toLowerCase() : fieldLabel} : ${condition.valueLabel ?? condition.value}${target}`;
+  }
+  if (condition.field === "speed_policy") {
+    const limite = condition.valueLabel ?? "limite à choisir";
+    return `${lowercaseField ? "vitesse de conduite" : "Vitesse de conduite"} ≥ ${limite}${target}`;
   }
   let value = condition.valueLabel ?? condition.value;
   if (condition.field === "speed")
@@ -1318,6 +1334,9 @@ function RuleDialog({
       resourcesEnabled &&
       (form?.trigger === "site_entry" || form?.trigger === "site_exit"),
   });
+  const speedPoliciesQuery = useSpeedPolicies(resourceOrganizationId, {
+    enabled: open && resourcesEnabled && form?.trigger === "overspeed",
+  });
   const schedulesQuery = useSchedules(
     {
       organizationId: resourceOrganizationId,
@@ -1442,6 +1461,23 @@ function RuleDialog({
     setForm((f) => (f ? { ...f, [k]: v } : f));
   const fieldsForEvent = getRuleFieldsForEvent(form.trigger);
   const conditionOptionSources: Partial<Record<RuleField, RuleOptionSource>> = {
+    // Vitesse de conduite : limites ACTIVES du Contrôle de vitesse de ce client.
+    speed_policy: {
+      options: (speedPoliciesQuery.data ?? [])
+        .filter(
+          (policy) =>
+            policy.active && policy.organizationId === resourceOrganizationId,
+        )
+        .map((policy) => ({
+          value: policy.id,
+          label: `${policy.name} · ${policy.limitKph} km/h · ${SPEED_SCOPE_LABELS[policy.scope](policy)}`,
+        })),
+      isLoading: resourcesEnabled && speedPoliciesQuery.isFetching,
+      error: resourcesEnabled ? speedPoliciesQuery.error : null,
+      emptyMessage: resourcesEnabled
+        ? "Aucune limite active : créez-en une dans Contrôle de vitesse."
+        : "Sélectionnez un client pour charger ses limites de vitesse.",
+    },
     site: {
       options: (sitesQuery.data ?? [])
         .filter(
@@ -1692,10 +1728,7 @@ function RuleDialog({
                             ? x.operator
                             : (operators[0] ??
                               DEFAULT_RULE_OPERATOR_BY_FIELD[field]),
-                          value:
-                            field === "speed" && form.trigger === "overspeed"
-                              ? String(GENERAL_SPEED_LIMIT_KPH)
-                              : "",
+                          value: "",
                           values: undefined,
                           valueLabel: undefined,
                           valueLabels: undefined,

@@ -133,7 +133,11 @@ export function isRuleTrigger(event: EventType): event is RuleTrigger {
   return (RULE_TRIGGERS as readonly EventType[]).includes(event);
 }
 
-/** Limitation générale de vitesse (km/h) : valeur fixe de la règle « vitesse de conduite ». */
+/**
+ * Limitation générale de vitesse (km/h). N'est plus la valeur de la règle
+ * « vitesse de conduite » : elle compare la vitesse à la limite d'une
+ * politique du Contrôle de vitesse (migration 043).
+ */
 export const GENERAL_SPEED_LIMIT_KPH = 90;
 
 /** Bornes d'un temps de stationnement (minutes). */
@@ -142,7 +146,7 @@ export const PARKING_DURATION_MAX_MINUTES = 10_080;
 
 /** Only expose configured resources that can actually trigger the selected event. */
 const EVENT_RULE_FIELDS: Partial<Record<EventType, readonly RuleField[]>> = {
-  overspeed: ["speed"],
+  overspeed: ["speed_policy"],
   geofence_exit: ["zone"],
   geofence_entry: ["zone"],
   site_entry: ["site"],
@@ -155,12 +159,13 @@ export function getRuleFieldsForEvent(event: EventType): RuleField[] {
   return [...(EVENT_RULE_FIELDS[event] ?? [])];
 }
 
-export const RULE_OPERATORS = ["gt", "lt", "eq", "neq", "in", "outside"] as const;
+export const RULE_OPERATORS = ["gt", "gte", "lt", "eq", "neq", "in", "outside"] as const;
 export type RuleOperator = (typeof RULE_OPERATORS)[number];
 
 export const RULE_OPERATORS_BY_FIELD: Record<RuleField, readonly RuleOperator[]> = {
   speed: ["gt", "lt", "eq", "neq"],
-  speed_policy: ["eq"],
+  /** Vitesse de conduite ≥ limite de la politique choisie dans « Contrôle de vitesse ». */
+  speed_policy: ["gte"],
   zone: ["eq", "neq"],
   time: ["in", "outside"],
   duration: ["gt", "lt", "eq", "neq"],
@@ -168,23 +173,23 @@ export const RULE_OPERATORS_BY_FIELD: Record<RuleField, readonly RuleOperator[]>
   ignition: ["eq", "neq"],
   vehicle: ["eq", "neq"],
   site: ["eq"],
-  parking_duration: ["eq", "neq", "lt", "gt"],
+  parking_duration: ["eq", "lt", "gt"],
 };
 
 /** Condition de chacune des 7 règles : champ comparé et opérateurs autorisés (API, `RULE_CONDITIONS`). */
 export const RULE_CONDITIONS: Record<RuleTrigger, { field: RuleField; operators: readonly RuleOperator[] }> = {
-  overspeed: { field: "speed", operators: ["eq", "neq"] },
+  overspeed: { field: "speed_policy", operators: ["gte"] },
   geofence_exit: { field: "zone", operators: ["eq", "neq"] },
   geofence_entry: { field: "zone", operators: ["eq", "neq"] },
   site_entry: { field: "site", operators: ["eq"] },
   site_exit: { field: "site", operators: ["eq"] },
   schedule_violation: { field: "schedule", operators: ["eq", "neq"] },
-  parking_duration: { field: "parking_duration", operators: ["eq", "neq", "lt", "gt"] },
+  parking_duration: { field: "parking_duration", operators: ["eq", "lt", "gt"] },
 };
 
 export const DEFAULT_RULE_OPERATOR_BY_FIELD: Record<RuleField, RuleOperator> = {
   speed: "gt",
-  speed_policy: "eq",
+  speed_policy: "gte",
   zone: "eq",
   time: "outside",
   duration: "gt",
