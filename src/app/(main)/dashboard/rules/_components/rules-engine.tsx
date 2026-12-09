@@ -862,15 +862,16 @@ function normalizeRuleConditionOperator(
 }
 
 /**
- * Opérateur affiché dans la ligne de condition : une liste s'il y a un choix,
- * sinon l'opérateur unique en toutes lettres (« supérieure ou égale à »).
- * Le site n'en affiche pas : l'entrée ou la sortie est dans la règle.
+ * Opérateur affiché dans la ligne de condition, toujours sous forme de liste
+ * (même quand la règle n'en propose qu'un, comme « supérieure ou égale à »
+ * pour la vitesse de conduite). Le site n'en affiche pas : l'entrée ou la
+ * sortie est dans la règle.
  */
 function showsRuleConditionOperator(field: RuleField, trigger: EventType): boolean {
   return field !== "site" && getRuleOperatorsForField(field, trigger).length > 0;
 }
 
-/** Opérateur d'une condition : liste s'il y a un choix, sinon en toutes lettres. */
+/** Opérateur d'une condition : liste des opérateurs autorisés pour la règle. */
 function RuleConditionOperator({
   field,
   trigger,
@@ -883,14 +884,6 @@ function RuleConditionOperator({
   onChange: (operator: RuleOperator) => void;
 }) {
   if (!showsRuleConditionOperator(field, trigger)) return null;
-  if (!hasRuleConditionOperatorChoices(field, trigger)) {
-    return (
-      <div className="flex h-9 min-w-0 items-center rounded-md border border-dashed px-3 text-sm">
-        <span className="sr-only">Opérateur : </span>
-        <span className="truncate">{operatorLabel(field, operator)}</span>
-      </div>
-    );
-  }
   return (
     <Select value={operator} onValueChange={(v) => onChange(v as RuleOperator)}>
       <SelectTrigger className="w-full" aria-label="Opérateur">
@@ -907,13 +900,6 @@ function RuleConditionOperator({
       </SelectContent>
     </Select>
   );
-}
-
-function hasRuleConditionOperatorChoices(
-  field: RuleField,
-  trigger: EventType,
-): boolean {
-  return getRuleOperatorsForField(field, trigger).length > 1;
 }
 
 /** Actions retenues par le formulaire : notification et coupure moteur, une fois chacune. */
