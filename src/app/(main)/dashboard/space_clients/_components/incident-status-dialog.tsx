@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
+import { QualifyDialog } from "@/features/incidents/qualify-dialog";
 import { useChangeIncidentStatus } from "@/hooks/api/use-incidents";
 import { getErrorMessage } from "@/lib/axios";
 import {
@@ -55,6 +56,8 @@ export function IncidentStatusDialog({
   }, [open, incident, target]);
 
   if (!incident || !target) return null;
+  // La résolution est remplacée par la qualification (même fenêtre que la fiche incident).
+  if (target === "resolved") return <QualifyDialog incident={incident} open onClose={onClose} />;
   const meta = incidentStatusMeta[target];
   const resolutionInvalide = exigeResolution && resolution.trim().length < INCIDENT_RESOLUTION_MIN_LENGTH;
   const reouverture = incident.status === "resolved" && target === "in_progress";

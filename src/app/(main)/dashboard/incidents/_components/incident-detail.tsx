@@ -7,7 +7,7 @@ import Link from "next/link";
 import {
   ArrowLeft,
   ArrowRightLeft,
-  CircleCheck,
+  ClipboardCheck,
   FolderPlus,
   Lock,
   MessageSquare,
@@ -35,6 +35,8 @@ import {
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { readQualification } from "@/features/incidents/qualification";
+import { QualifyDialog } from "@/features/incidents/qualify-dialog";
 import { useAlerts, useEvents } from "@/hooks/api/use-alerts";
 import {
   useAddIncidentNote,
@@ -225,7 +227,7 @@ export function IncidentDetail({ id }: { id: string }) {
                     value: inc.openedBy?.fullName ?? (inc.declaration ? "—" : "Automatiquement (alerte)"),
                   },
                   { label: "Prise en charge", value: inc.acknowledgedAt ? formatDateTime(inc.acknowledgedAt) : "—" },
-                  { label: "Date de résolution", value: inc.resolvedAt ? formatDateTime(inc.resolvedAt) : "—" },
+                  { label: "Date de qualification", value: inc.resolvedAt ? formatDateTime(inc.resolvedAt) : "—" },
                   { label: "Date de clôture", value: inc.closedAt ? formatDateTime(inc.closedAt) : "—" },
                 ]}
               />
@@ -233,12 +235,7 @@ export function IncidentDetail({ id }: { id: string }) {
                 <p className="mb-1 text-muted-foreground text-xs">Description</p>
                 <p className="whitespace-pre-line text-sm">{inc.description?.trim() ? inc.description : "—"}</p>
               </div>
-              {inc.resolution ? (
-                <div className="rounded-lg border bg-muted/30 p-3">
-                  <p className="mb-1 font-medium text-sm">Compte rendu</p>
-                  <p className="whitespace-pre-line text-sm">{inc.resolution}</p>
-                </div>
-              ) : null}
+              {inc.resolution ? <Resolution text={inc.resolution} /> : null}
             </CardContent>
           </Card>
           <section className="flex flex-col gap-2">
@@ -288,7 +285,11 @@ export function IncidentDetail({ id }: { id: string }) {
         </TabsContent>
       </Tabs>
 
-      <StatusDialog key={target ?? "aucun"} incident={inc} target={target} onClose={() => setTarget(null)} />
+      {target === "resolved" ? (
+        <QualifyDialog incident={inc} open onClose={() => setTarget(null)} />
+      ) : (
+        <StatusDialog key={target ?? "aucun"} incident={inc} target={target} onClose={() => setTarget(null)} />
+      )}
     </div>
   );
 }
@@ -308,7 +309,7 @@ function RetourListe() {
 
 function libelleAction(from: IncidentStatus, to: IncidentStatus): string {
   if (to === "in_progress") return from === "resolved" ? "Rouvrir l'incident" : "Prendre en charge";
-  if (to === "resolved") return "Résoudre l'incident";
+  if (to === "resolved") return "Qualifier l'incident";
   if (to === "closed") return "Clôturer l'incident";
   return incidentStatusMeta[to].action;
 }
@@ -316,7 +317,7 @@ function libelleAction(from: IncidentStatus, to: IncidentStatus): string {
 function ActionIcon({ from, to, menu = false }: { from: IncidentStatus; to: IncidentStatus; menu?: boolean }) {
   const props = menu ? {} : { "data-icon": "inline-start" };
   if (to === "in_progress") return from === "resolved" ? <RotateCcw {...props} /> : <Play {...props} />;
-  if (to === "resolved") return <CircleCheck {...props} />;
+  if (to === "resolved") return <ClipboardCheck {...props} />;
   return <Lock {...props} />;
 }
 
@@ -347,7 +348,10 @@ function StatusDialog({
 }) {
   const change = useChangeIncidentStatus();
   const exigeResolution = target === "resolved" || target === "closed";
-  const [resolution, setResolution] = useState(exigeResolution ? (incident.resolution ?? "") : "");
+  // La clôture repart d'un compte rendu vide quand le dossier porte une qualification structurée.
+  const [resolution, setResolution] = useState(
+    exigeResolution && !readQualification(incident.resolution) ? (incident.resolution ?? "") : "",
+  );
   const [submitted, setSubmitted] = useState(false);
   if (!target) return null;
 
@@ -356,15 +360,13 @@ function StatusDialog({
   const copie: Record<IncidentStatus, { description: string; label: string }> = {
     open: { description: "", label: "Confirmer" },
     in_progress: reouverture
-      ? { description: "La résolution s'avère insuffisante : le dossier repasse en cours.", label: "Rouvrir" }
+      ? { description: "La qualification est à revoir : le dossier repasse en cours.", label: "Rouvrir" }
       : {
           description: "Le dossier est pris en charge ; la date de prise en charge est enregistrée.",
           label: "Prendre en charge",
         },
-    resolved: {
-      description: "Décrivez la solution appliquée : elle est conservée dans le dossier et l'historique.",
-      label: "Enregistrer la résolution",
-    },
+    // « resolved » passe par QualifyDialog ; conservé pour le typage.
+    resolved: { description: "", label: "Valider la qualification" },
     closed: {
       description: "Un dossier clôturé est définitif : il ne change plus de statut et ne reçoit plus de note.",
       label: "Clôturer",
@@ -398,9 +400,7 @@ function StatusDialog({
     >
       {exigeResolution ? (
         <Field data-invalid={submitted && invalide}>
-          <FieldLabel htmlFor="incident-resolution">
-            {target === "resolved" ? "Solution appliquée" : "Compte rendu de clôture"}
-          </FieldLabel>
+          <FieldLabel htmlFor="incident-resolution">Compte rendu de clôture</FieldLabel>
           <Textarea
             id="incident-resolution"
             rows={4}
@@ -412,9 +412,7 @@ function StatusDialog({
           <FieldDescription role={submitted && invalide ? "alert" : undefined}>
             {submitted && invalide
               ? `Au moins ${INCIDENT_RESOLUTION_MIN_LENGTH} caractères.`
-              : target === "resolved"
-                ? "Obligatoire : ce qui a été fait pour régler le problème."
-                : "Obligatoire : bilan du dossier, ou pourquoi il est clôturé."}
+              : "Obligatoire : bilan du dossier, ou pourquoi il est clôturé."}
           </FieldDescription>
         </Field>
       ) : null}
@@ -568,5 +566,45 @@ function Notes({ incident, notes, loading }: { incident: Incident; notes: Incide
         )}
       </CardContent>
     </Card>
+  );
+}
+
+/** Qualification structurée (« Qualifier l'incident ») ou compte rendu libre (anciens dossiers, clôture). */
+function Resolution({ text }: { text: string }) {
+  const q = readQualification(text);
+  if (!q) {
+    return (
+      <div className="rounded-lg border bg-muted/30 p-3">
+        <p className="mb-1 font-medium text-sm">Compte rendu</p>
+        <p className="whitespace-pre-line text-sm">{text}</p>
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-3 rounded-lg border bg-muted/30 p-3">
+      <p className="flex items-center gap-1.5 font-medium text-sm">
+        <ClipboardCheck className="size-4 text-muted-foreground" />
+        Qualification technique
+      </p>
+      <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2 lg:grid-cols-3">
+        {[
+          ["Nom de l'incident", q.name],
+          ["Date de l'analyse", q.analyzedAt],
+          ["Catégorie d'événement", q.eventCategory],
+          ["Événement", q.event],
+          ["Type d'incident", q.incidentType],
+          ["Priorité", q.priority],
+        ].map(([label, value]) => (
+          <div key={label} className="flex flex-col gap-0.5">
+            <dt className="text-muted-foreground text-xs">{label}</dt>
+            <dd className="font-medium">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <div>
+        <p className="mb-1 text-muted-foreground text-xs">Description technique</p>
+        <p className="whitespace-pre-line text-sm">{q.description.trim() || "—"}</p>
+      </div>
+    </div>
   );
 }

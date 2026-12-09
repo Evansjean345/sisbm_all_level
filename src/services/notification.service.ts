@@ -9,6 +9,8 @@ import type {
   SendEmailPayload,
   SendEmailResult,
   SmsBalance,
+  SmsHistory,
+  SmsHistoryParams,
   SmsTopUpPayload,
   SmsTopUpResult,
   TestAlertChannelResult,
@@ -17,6 +19,12 @@ import type {
 
 /** SMS (Twilio), e-mail (Brevo) et canaux des alertes — routes plateforme `/admin/*`. */
 export const notificationService = {
+  /** GET /admin/sms — SMS envoyés (`notifications`, canal `sms`). */
+  async smsHistory(params: SmsHistoryParams = {}): Promise<SmsHistory> {
+    const { data } = await api.get<SmsHistory>(adminPath("/sms"), { params });
+    return data;
+  },
+
   /** GET /admin/sms/balance */
   async smsBalance(): Promise<SmsBalance> {
     const { data } = await api.get<ApiResponse<SmsBalance>>(adminPath("/sms/balance"));

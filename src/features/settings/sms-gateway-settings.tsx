@@ -1,8 +1,10 @@
 "use client";
 
+import { useState } from "react";
+
 import Link from "next/link";
 
-import { MessageSquareText, RefreshCw } from "lucide-react";
+import { List, Plus, RefreshCw } from "lucide-react";
 
 import { DetailList } from "@/components/detail-list";
 import { PageHeader } from "@/components/page-header";
@@ -12,6 +14,7 @@ import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { SmsBalanceOverview } from "@/features/notifications/sms/sms-balance-overview";
+import { SmsTopUpDialog } from "@/features/notifications/sms/sms-topup-dialog";
 import { useSmsBalance } from "@/hooks/api/use-notifications";
 import { formatNumber } from "@/lib/format";
 
@@ -28,11 +31,13 @@ const ENV_VARIABLES = [
  * =========================================================================
  *  PASSERELLE SMS — `/dashboard/settings/sms-gateway`
  * =========================================================================
- * État de la passerelle (Twilio) et soldes SMS. La recharge se fait depuis
+ * État de la passerelle (Twilio), soldes SMS de la plateforme et du compte
+ * Twilio, recharge du crédit. La liste des SMS envoyés est dans
  * « Gestion des SMS ».
  */
 export function SmsGatewaySettings() {
   const balance = useSmsBalance();
+  const [topUpOpen, setTopUpOpen] = useState(false);
   const b = balance.data;
   const reelle = b?.provider.name === "twilio";
 
@@ -40,18 +45,22 @@ export function SmsGatewaySettings() {
     <div className="flex flex-col gap-4 md:gap-6">
       <PageHeader
         title="Passerelle SMS"
-        description="Prestataire d'envoi des SMS de la plateforme et soldes disponibles."
+        description="Prestataire d'envoi des SMS, soldes disponibles et recharge du crédit."
         actions={
           <>
             <Button variant="outline" onClick={() => balance.refetch()} disabled={balance.isFetching}>
               <RefreshCw data-icon="inline-start" className={balance.isFetching ? "animate-spin" : undefined} />
               Actualiser
             </Button>
-            <Button asChild>
+            <Button variant="outline" asChild>
               <Link href="/dashboard/sms">
-                <MessageSquareText data-icon="inline-start" />
-                Gestion des SMS
+                <List data-icon="inline-start" />
+                SMS envoyés
               </Link>
+            </Button>
+            <Button onClick={() => setTopUpOpen(true)}>
+              <Plus data-icon="inline-start" />
+              Recharger le crédit
             </Button>
           </>
         }
@@ -103,6 +112,29 @@ export function SmsGatewaySettings() {
 
       <Card>
         <CardHeader>
+          <CardTitle>Fonctionnement du solde</CardTitle>
+          <CardDescription>Deux soldes, deux rôles.</CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-4 text-sm md:grid-cols-2">
+          <div className="flex flex-col gap-1">
+            <p className="font-medium">Crédits de la plateforme</p>
+            <p className="text-muted-foreground">
+              Chaque SMS débite autant de crédits que de segments (160 caractères). Un SMS refusé par Twilio est
+              recrédité. Rechargez-les ici après chaque achat chez Twilio.
+            </p>
+          </div>
+          <div className="flex flex-col gap-1">
+            <p className="font-medium">Compte Twilio</p>
+            <p className="text-muted-foreground">
+              Le solde en dollars se recharge dans la console Twilio. S'il est vide, Twilio refuse les SMS même si la
+              plateforme a des crédits.
+            </p>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
           <CardTitle>Configuration</CardTitle>
           <CardDescription>
             Se règle dans le fichier <code className="font-mono">.env</code> de l'API (jamais dans le tableau de bord),
@@ -120,6 +152,8 @@ export function SmsGatewaySettings() {
           </dl>
         </CardContent>
       </Card>
+
+      <SmsTopUpDialog open={topUpOpen} onOpenChange={setTopUpOpen} currentCredits={b?.platform.balanceCredits} />
     </div>
   );
 }

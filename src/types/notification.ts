@@ -50,6 +50,57 @@ export interface SmsTopUpPayload {
 
 export type SmsTopUpResult = Omit<SmsBalance["platform"], "isLow" | "enforced">;
 
+/* ------------------------------------------------------------ SMS envoyés */
+
+/** Modèles connus des SMS (`notifications.template_code`). */
+export const smsTemplateLabels: Record<string, string> = {
+  "identity.password_reset_code": "Code de réinitialisation",
+  "identity.password_changed": "Mot de passe modifié",
+  "identity.account_created": "Compte créé",
+  "identity.account_suspended": "Compte suspendu",
+  "alert.sms": "Alerte",
+  "alert.channel_test": "Test de canal",
+};
+
+/** GET /admin/sms — une ligne `notifications` du canal `sms`. */
+export interface SmsHistoryEntry {
+  id: string;
+  organization: { id: string; name: string } | null;
+  recipientAddress: string;
+  recipientUser: { id: string; fullName: string } | null;
+  templateCode: string | null;
+  /** Texte envoyé tel que journalisé (codes masqués « ****** »). */
+  body: string | null;
+  status: EmailStatus;
+  attempts: number;
+  provider: string | null;
+  providerMessageId: string | null;
+  segments: number;
+  costAmount: number | null;
+  currency: string | null;
+  errorMessage: string | null;
+  incidentId: string | null;
+  alertId: string | null;
+  queuedAt: string;
+  sentAt: string | null;
+  deliveredAt: string | null;
+  failedAt: string | null;
+}
+
+export type SmsHistoryParams = EmailHistoryParams;
+
+export interface SmsHistory {
+  data: SmsHistoryEntry[];
+  meta: {
+    total: number;
+    page: number;
+    perPage: number;
+    counts: Record<EmailStatus, number>;
+    /** Segments facturés (envoyés ou remis) avec les filtres. */
+    segments: number;
+  };
+}
+
 /* ------------------------------------------------------------------ e-mail */
 
 export interface EmailSenderIdentity {

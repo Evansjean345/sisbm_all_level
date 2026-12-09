@@ -5,19 +5,28 @@ import { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ArrowUpDown } from "lucide-react";
 
 import { ErrorState } from "@/components/query-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { FleetAlerts } from "@/features/fleet/fleet-alerts";
 import { FleetKpis } from "@/features/fleet/fleet-kpis";
 import { FleetMapCard, type TypeFilter } from "@/features/fleet/fleet-map-card";
 import { FleetQuickLinks } from "@/features/fleet/fleet-quick-links";
+import {
+  ALL_ORGANIZATIONS,
+  FLEET_SORTS,
+  type FleetSort,
+  fleetOrganizations,
+  organizationKey,
+  sortVehicles,
+} from "@/features/fleet/fleet-sort";
 import { CATEGORY_OF, deriveAlerts, type FleetCategory, fleetState } from "@/features/fleet/fleet-state";
 import { FleetVehicleList } from "@/features/fleet/fleet-vehicle-list";
 import { REPLAY_IDLE, type ReplayState } from "@/features/fleet/trip-replay";
@@ -52,6 +61,9 @@ export function Fleet({ vehicleId }: FleetProps) {
   const [typeFilter, setTypeFilter] = useState<TypeFilter>("all");
   const [hidden, setHidden] = useState<Set<FleetCategory>>(() => new Set());
   const [sideTab, setSideTab] = useState<"alerts" | "vehicles">("alerts");
+  const [sort, setSort] = useState<FleetSort>("organization");
+  // Organisation affichée : dans l'URL (?org=…) pour pouvoir partager la vue.
+  const orgFilter = searchParams.get("org") ?? ALL_ORGANIZATIONS;
 
   const fetchedVehicles: VehicleDetail[] = useMemo(() => {
     if (!single) return fleet.vehicles;
@@ -60,17 +72,29 @@ export function Fleet({ vehicleId }: FleetProps) {
   // Positions reçues en temps réel (SSE) superposées à celles de l'API.
   const allVehicles = useLiveVehicles(fetchedVehicles);
 
-  const visibleVehicles = useMemo(
-    () =>
-      allVehicles.filter(
-        (v) =>
-          v.id === selectedId ||
-          ((typeFilter === "all" || v.vehicleType === typeFilter) && !hidden.has(CATEGORY_OF[fleetState(v)])),
-      ),
-    [allVehicles, typeFilter, hidden, selectedId],
+  const organizations = useMemo(() => fleetOrganizations(allVehicles), [allVehicles]);
+  // Véhicules de l'organisation choisie : base des KPI, des alertes, de la légende et de la carte.
+  const orgVehicles = useMemo(
+    () => (orgFilter === ALL_ORGANIZATIONS ? allVehicles : allVehicles.filter((v) => organizationKey(v) === orgFilter)),
+    [allVehicles, orgFilter],
   );
 
-  const alerts = useMemo(() => deriveAlerts(allVehicles), [allVehicles]);
+  const visibleVehicles = useMemo(
+    () =>
+      sortVehicles(
+        allVehicles.filter(
+          (v) =>
+            v.id === selectedId ||
+            ((orgFilter === ALL_ORGANIZATIONS || organizationKey(v) === orgFilter) &&
+              (typeFilter === "all" || v.vehicleType === typeFilter) &&
+              !hidden.has(CATEGORY_OF[fleetState(v)])),
+        ),
+        sort,
+      ),
+    [allVehicles, orgFilter, typeFilter, hidden, selectedId, sort],
+  );
+
+  const alerts = useMemo(() => deriveAlerts(orgVehicles), [orgVehicles]);
   const selected = allVehicles.find((v) => v.id === selectedId) ?? null;
 
   const range = useTrackRange(period, day);
@@ -101,6 +125,16 @@ export function Fleet({ vehicleId }: FleetProps) {
     },
     [single, searchParams, router, pathname],
   );
+
+  function changeOrganization(id: string) {
+    const params = new URLSearchParams(searchParams.toString());
+    if (id === ALL_ORGANIZATIONS) params.delete("org");
+    else params.set("org", id);
+    // Le véhicule suivi reste sélectionné seulement s'il appartient à l'organisation choisie.
+    if (selected && id !== ALL_ORGANIZATIONS && organizationKey(selected) !== id) params.delete("vehicle");
+    const qs = params.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  }
 
   function toggleCategory(category: FleetCategory) {
     setHidden((prev) => {
@@ -162,7 +196,11 @@ export function Fleet({ vehicleId }: FleetProps) {
           </Button>
         </div>
       ) : (
-        <FleetKpis vehicles={allVehicles} total={fleet.total} loading={fleet.isPending} />
+        <FleetKpis
+          vehicles={orgVehicles}
+          total={orgFilter === ALL_ORGANIZATIONS ? fleet.total : orgVehicles.length}
+          loading={fleet.isPending}
+        />
       )}
 
       <div className="grid gap-4 xl:h-[calc(100dvh-var(--dashboard-header-height)-12rem)] xl:min-h-[600px] xl:grid-cols-[minmax(0,1fr)_380px]">
@@ -170,8 +208,11 @@ export function Fleet({ vehicleId }: FleetProps) {
           className="h-[70dvh] xl:h-full"
           title={single && selected ? `Suivi de ${selected.registration}` : "Suivi en temps réel"}
           compact={single}
-          allVehicles={allVehicles}
+          allVehicles={orgVehicles}
           vehicles={visibleVehicles}
+          organizations={organizations}
+          organizationFilter={orgFilter}
+          onOrganizationFilterChange={changeOrganization}
           selectedId={selectedId}
           onSelect={(id) => select(id)}
           track={trackData}
@@ -210,8 +251,32 @@ export function Fleet({ vehicleId }: FleetProps) {
                 </Tabs>
               </CardAction>
             </CardHeader>
-            <CardContent className="min-h-0 flex-1 px-0">
-              <ScrollArea className="h-[420px] xl:h-full">
+            <CardContent className="flex min-h-0 flex-1 flex-col gap-2 px-0">
+              {sideTab === "vehicles" && !fleet.isPending && !fleet.isError ? (
+                <div className="flex items-center justify-between gap-2 px-4">
+                  <span className="text-muted-foreground text-xs">
+                    {orgFilter === ALL_ORGANIZATIONS
+                      ? `${organizations.length} organisation${organizations.length > 1 ? "s" : ""}`
+                      : (organizations.find((o) => o.id === orgFilter)?.name ?? "")}
+                  </span>
+                  <Select value={sort} onValueChange={(v) => setSort(v as FleetSort)}>
+                    <SelectTrigger size="sm" aria-label="Trier les véhicules">
+                      <ArrowUpDown className="size-3.5 text-muted-foreground" />
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent position="popper" align="end">
+                      <SelectGroup>
+                        {FLEET_SORTS.map((o) => (
+                          <SelectItem key={o.value} value={o.value}>
+                            {o.label}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </div>
+              ) : null}
+              <ScrollArea className="h-[420px] xl:h-auto xl:min-h-0 xl:flex-1">
                 <div className="px-4 pb-2">
                   {fleet.isPending ? (
                     <div className="flex flex-col gap-2.5">
@@ -229,6 +294,8 @@ export function Fleet({ vehicleId }: FleetProps) {
                       vehicles={visibleVehicles}
                       selectedId={selectedId}
                       onSelect={(id) => select(id)}
+                      groupByOrganization={sort === "organization" && orgFilter === ALL_ORGANIZATIONS}
+                      showOrganization={orgFilter === ALL_ORGANIZATIONS}
                     />
                   )}
                 </div>

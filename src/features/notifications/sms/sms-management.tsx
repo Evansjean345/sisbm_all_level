@@ -1,29 +1,34 @@
 "use client";
 
-import { useState } from "react";
-
 import Link from "next/link";
 
-import { Plus, RefreshCw, Settings2 } from "lucide-react";
+import { CircleX, MessageSquareText, Send, Settings2 } from "lucide-react";
 
+import { MetricCard, metricGridClass } from "@/components/metric-card";
 import { PageHeader } from "@/components/page-header";
 import { ProviderLogo } from "@/components/provider-logo";
-import { ErrorState, LoadingRows } from "@/components/query-state";
+import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { SmsBalanceOverview } from "@/features/notifications/sms/sms-balance-overview";
-import { SmsTopUpDialog } from "@/features/notifications/sms/sms-topup-dialog";
-import { useSmsBalance } from "@/hooks/api/use-notifications";
+import { SmsHistory } from "@/features/notifications/sms/sms-history";
+import { useSmsBalance, useSmsHistory } from "@/hooks/api/use-notifications";
+import { formatNumber } from "@/lib/format";
 
 /**
  * =========================================================================
  *  GESTION DES SMS — `/dashboard/sms`
  * =========================================================================
- * Solde SMS de la plateforme et du compte Twilio, recharge du crédit.
+ * SMS envoyés par la plateforme (table `notifications`, canal `sms`). Le
+ * solde, la recharge et la configuration Twilio sont dans
+ * « Paramètres › Passerelle SMS ».
  */
 export function SmsManagement() {
   const balance = useSmsBalance();
-  const [topUpOpen, setTopUpOpen] = useState(false);
+  // Compteurs globaux (sans filtre) : une ligne suffit, seuls `meta.counts` et `meta.segments` servent.
+  const global = useSmsHistory({ perPage: 1 });
+  const counts = global.data?.meta.counts;
+  const envoyes = counts ? counts.sent + counts.delivered : undefined;
+  const p = balance.data?.platform;
 
   return (
     <div className="flex flex-col gap-4 md:gap-6">
@@ -34,65 +39,54 @@ export function SmsManagement() {
             Gestion des SMS
           </span>
         }
-        description="Crédits SMS de la plateforme et compte Twilio : codes de connexion, mots de passe oubliés et alertes."
+        description="SMS envoyés par la plateforme : codes de réinitialisation, notifications de compte et alertes."
         actions={
-          <>
-            <Button variant="outline" onClick={() => balance.refetch()} disabled={balance.isFetching}>
-              <RefreshCw data-icon="inline-start" className={balance.isFetching ? "animate-spin" : undefined} />
-              Actualiser
-            </Button>
-            <Button onClick={() => setTopUpOpen(true)}>
-              <Plus data-icon="inline-start" />
-              Recharger le crédit
-            </Button>
-          </>
+          <Button variant="outline" asChild>
+            <Link href="/dashboard/settings/sms-gateway">
+              <Settings2 data-icon="inline-start" />
+              Solde et passerelle SMS
+            </Link>
+          </Button>
         }
       />
 
-      {balance.isError ? (
-        <ErrorState error={balance.error} onRetry={() => balance.refetch()} />
-      ) : balance.isPending ? (
-        <LoadingRows rows={4} />
-      ) : (
-        <SmsBalanceOverview balance={balance.data} />
-      )}
+      <div className={metricGridClass}>
+        <MetricCard
+          icon={Send}
+          label="SMS envoyés"
+          value={envoyes === undefined ? "…" : formatNumber(envoyes)}
+          hint={`${formatNumber(global.data?.meta.segments ?? 0)} segment(s) facturé(s)`}
+        />
+        <MetricCard
+          icon={CircleX}
+          label="Échecs"
+          value={counts ? formatNumber(counts.failed) : "…"}
+          hint="Refusés par Twilio ou solde insuffisant"
+        />
+        <MetricCard
+          icon={MessageSquareText}
+          label="Crédits restants"
+          value={p ? formatNumber(p.balanceCredits) : "…"}
+          badge={
+            p ? <StatusBadge tone={p.isLow ? "danger" : "success"}>{p.isLow ? "Bas" : "Suffisant"}</StatusBadge> : null
+          }
+          hint={
+            <Link href="/dashboard/settings/sms-gateway" className="hover:underline">
+              Recharger depuis la passerelle SMS
+            </Link>
+          }
+        />
+      </div>
 
       <Card>
         <CardHeader>
-          <CardTitle>Fonctionnement du solde</CardTitle>
-          <CardDescription>Deux soldes, deux rôles.</CardDescription>
+          <CardTitle>SMS envoyés</CardTitle>
+          <CardDescription>Du plus récent au plus ancien. Cliquez sur un SMS pour voir son détail.</CardDescription>
         </CardHeader>
-        <CardContent className="grid gap-4 text-sm md:grid-cols-2">
-          <div className="flex flex-col gap-1">
-            <p className="font-medium">Crédits de la plateforme</p>
-            <p className="text-muted-foreground">
-              Chaque SMS débite autant de crédits que de segments (160 caractères). Un SMS refusé par Twilio est
-              recrédité. Rechargez-les ici après chaque achat chez Twilio.
-            </p>
-          </div>
-          <div className="flex flex-col gap-1">
-            <p className="font-medium">Compte Twilio</p>
-            <p className="text-muted-foreground">
-              Le solde en dollars se recharge dans la console Twilio. S'il est vide, Twilio refuse les SMS même si la
-              plateforme a des crédits.
-            </p>
-          </div>
-          <div className="md:col-span-2">
-            <Button variant="outline" size="sm" asChild>
-              <Link href="/dashboard/settings/sms-gateway">
-                <Settings2 data-icon="inline-start" />
-                Paramètres de la passerelle SMS
-              </Link>
-            </Button>
-          </div>
+        <CardContent>
+          <SmsHistory />
         </CardContent>
       </Card>
-
-      <SmsTopUpDialog
-        open={topUpOpen}
-        onOpenChange={setTopUpOpen}
-        currentCredits={balance.data?.platform.balanceCredits}
-      />
     </div>
   );
 }

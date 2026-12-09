@@ -37,7 +37,7 @@ export const INCIDENT_RESOLUTION_MIN_LENGTH = 5;
 export const incidentStatusMeta: Record<IncidentStatus, { label: string; tone: StatusTone; action: string }> = {
   open: { label: "Ouvert", tone: "danger", action: "Rouvrir" },
   in_progress: { label: "En cours", tone: "warning", action: "Prendre en charge" },
-  resolved: { label: "Résolu", tone: "success", action: "Résoudre" },
+  resolved: { label: "Qualifié", tone: "success", action: "Qualifier" },
   closed: { label: "Clos", tone: "neutral", action: "Clore" },
 };
 

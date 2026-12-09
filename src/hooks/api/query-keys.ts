@@ -6,7 +6,7 @@ import type { DeviceListParams } from "@/types/device";
 import type { DriverListParams } from "@/types/driver";
 import type { GroupKind, GroupListParams } from "@/types/group";
 import type { IncidentListParams } from "@/types/incident";
-import type { EmailHistoryParams } from "@/types/notification";
+import type { EmailHistoryParams, SmsHistoryParams } from "@/types/notification";
 import type { OfferListParams } from "@/types/offer";
 import type { OrganizationListParams } from "@/types/organization";
 import type { ScheduleHistoryParams, ScheduleListParams } from "@/types/schedule";
@@ -140,6 +140,8 @@ export const queryKeys = {
   notifications: {
     all: ["notifications"] as const,
     smsBalance: ["notifications", "sms-balance"] as const,
+    smsHistoryAll: ["notifications", "sms-history"] as const,
+    smsHistory: (params: SmsHistoryParams) => ["notifications", "sms-history", params] as const,
     emailSenders: ["notifications", "email-senders"] as const,
     emailHistoryAll: ["notifications", "email-history"] as const,
     emailHistory: (params: EmailHistoryParams) => ["notifications", "email-history", params] as const,

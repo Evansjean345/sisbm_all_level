@@ -8,6 +8,7 @@ import type {
   AlertChannel,
   EmailHistoryParams,
   SendEmailPayload,
+  SmsHistoryParams,
   SmsTopUpPayload,
   UpdateAlertChannelPayload,
 } from "@/types/notification";
@@ -17,6 +18,16 @@ export function useSmsBalance() {
   return useQuery({
     queryKey: queryKeys.notifications.smsBalance,
     queryFn: () => notificationService.smsBalance(),
+    refetchInterval: 60_000,
+  });
+}
+
+/** SMS envoyés : relus toutes les minutes (codes et alertes partent en continu). */
+export function useSmsHistory(params: SmsHistoryParams = {}) {
+  return useQuery({
+    queryKey: queryKeys.notifications.smsHistory(params),
+    queryFn: () => notificationService.smsHistory(params),
+    placeholderData: keepPreviousData,
     refetchInterval: 60_000,
   });
 }
@@ -81,6 +92,7 @@ export function useTestAlertChannel() {
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.notifications.emailHistoryAll });
       void queryClient.invalidateQueries({ queryKey: queryKeys.notifications.smsBalance });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.notifications.smsHistoryAll });
     },
   });
 }
