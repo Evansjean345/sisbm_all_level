@@ -23,11 +23,26 @@ export interface Organization {
   kind?: OrganizationKind;
   /** Distributeur d'un client final ; `null` = client direct de SISBM. */
   distributorId?: string | null;
+  /** Distributeur rattaché (listes et détail `/admin/organizations`). */
+  distributor?: OrganizationDistributor | null;
+  /** Nombre de clients finaux d'un distributeur ; `null` pour les autres types. */
+  endClientsCount?: number | null;
   createdAt: string;
   updatedAt: string;
 }
 
+/** Distributeur d'un client final, résumé par l'API. */
+export interface OrganizationDistributor {
+  id: string;
+  code: string;
+  name: string;
+  isActive: boolean;
+}
+
 export type OrganizationKind = "platform" | "distributor" | "end_client";
+
+/** Types qu'on peut créer depuis le tableau de bord (l'organisation plateforme existe déjà). */
+export type CreatableOrganizationKind = Exclude<OrganizationKind, "platform">;
 
 /** GET /organizations/:id — compteurs calculés par l'API. */
 export interface OrganizationDetail extends Organization {
@@ -58,7 +73,10 @@ export interface OrganizationListParams extends PaginationParams {
   search?: string;
   isActive?: boolean;
   kind?: OrganizationKind;
+  /** Clients finaux rattachés à ce distributeur. */
   distributorId?: string;
+  /** `true` : clients finaux sans distributeur (clients directs de SISBM). */
+  direct?: boolean;
 }
 
 /** Premier administrateur, créé dans la même transaction que l'organisation. */
@@ -80,6 +98,10 @@ export interface CreateOrganizationPayload {
   countryCode?: string;
   timezone?: string;
   settings?: Record<string, unknown>;
+  /** Absent : `end_client`. Le premier compte reçoit le rôle du type (client final ou distributeur). */
+  kind?: CreatableOrganizationKind;
+  /** Distributeur d'un client final ; absent ou `null` = client direct de SISBM. */
+  distributorId?: string | null;
   admin?: OrganizationAdminPayload;
 }
 
@@ -92,6 +114,8 @@ export interface UpdateOrganizationPayload {
   timezone?: string;
   isActive?: boolean;
   settings?: Record<string, unknown>;
+  /** Client final seulement : rattacher (id) ou détacher (`null`) son distributeur. */
+  distributorId?: string | null;
 }
 
 /**

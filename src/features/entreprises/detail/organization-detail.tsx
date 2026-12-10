@@ -3,8 +3,9 @@
 import { useState } from "react";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 
-import { ArrowLeft, LayoutGrid, Pencil, RefreshCw, Truck, Users } from "lucide-react";
+import { ArrowLeft, Building2, LayoutGrid, Network, Pencil, RefreshCw, Truck, Users } from "lucide-react";
 
 import { DetailList } from "@/components/detail-list";
 import { MetricCard, metricGridClass } from "@/components/metric-card";
@@ -14,17 +15,27 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AuditLogPanel } from "@/features/common/audit/audit-log-panel";
+import { OrganizationClientsCard } from "@/features/entreprises/detail/organization-clients-card";
 import { OrganizationRolesCard } from "@/features/entreprises/detail/organization-roles-card";
 import { OrganizationUsersCard } from "@/features/entreprises/detail/organization-users-card";
 import { OrganizationFormDialog } from "@/features/entreprises/organization-form-dialog";
+import {
+  kindOf,
+  ORGANIZATION_KIND_LABELS,
+  OrganizationKindBadge,
+  organizationLinkLabel,
+} from "@/features/entreprises/organization-kind";
 import { OrganizationRowActions } from "@/features/entreprises/organization-row-actions";
 import { useOrganization } from "@/hooks/api/use-organizations";
 import { formatDateTime, formatNumber } from "@/lib/format";
+import type { OrganizationDistributor } from "@/types/organization";
 
 /** Détail d'une entreprise : identité, comptes, rôles et journal d'audit. */
 export function OrganizationDetail({ id }: { id: string }) {
   const organization = useOrganization(id);
   const [editOpen, setEditOpen] = useState(false);
+  // ?onglet=clients : arrivée depuis le compteur de clients finaux de la liste.
+  const tab = useSearchParams().get("onglet");
 
   if (organization.isPending) return <LoadingRows rows={8} />;
   if (organization.isError) {
@@ -35,6 +46,8 @@ export function OrganizationDetail({ id }: { id: string }) {
 
   const data = organization.data;
   const maxVehicles = data.settings?.maxVehicles;
+  const kind = kindOf(data);
+  const isDistributor = kind === "distributor";
 
   return (
     <div className="flex flex-col gap-4">
@@ -52,6 +65,7 @@ export function OrganizationDetail({ id }: { id: string }) {
           <h1 className="font-medium text-2xl leading-none tracking-tight sm:text-3xl">{data.name}</h1>
           <div className="flex flex-wrap items-center gap-2 text-muted-foreground text-sm">
             <span className="font-mono text-xs">{data.code}</span>
+            <OrganizationKindBadge kind={kind} />
             {data.isActive ? (
               <StatusBadge tone="success">Active</StatusBadge>
             ) : (
@@ -60,6 +74,7 @@ export function OrganizationDetail({ id }: { id: string }) {
             <span>
               {data.countryCode ?? "—"} · {data.timezone}
             </span>
+            {kind === "end_client" ? <DistributorLine distributor={data.distributor ?? null} /> : null}
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -96,11 +111,20 @@ export function OrganizationDetail({ id }: { id: string }) {
             typeof maxVehicles === "number" ? `Plafond fixé à ${formatNumber(maxVehicles)}.` : "Aucun plafond fixé."
           }
         />
+        {isDistributor ? (
+          <MetricCard
+            icon={Building2}
+            label="Clients finaux"
+            value={formatNumber(data.endClientsCount ?? 0)}
+            hint="Organisations rattachées à ce distributeur."
+          />
+        ) : null}
       </div>
 
-      <Tabs defaultValue="identity">
+      <Tabs defaultValue={isDistributor && tab === "clients" ? "clients" : "identity"}>
         <TabsList>
           <TabsTrigger value="identity">Identité</TabsTrigger>
+          {isDistributor ? <TabsTrigger value="clients">Clients finaux</TabsTrigger> : null}
           <TabsTrigger value="users">Comptes</TabsTrigger>
           <TabsTrigger value="roles">Rôles</TabsTrigger>
           <TabsTrigger value="audit">Journal</TabsTrigger>
@@ -117,6 +141,15 @@ export function OrganizationDetail({ id }: { id: string }) {
                 items={[
                   { label: "Raison sociale", value: data.name },
                   { label: "Code", value: data.code, mono: true },
+                  { label: "Type", value: ORGANIZATION_KIND_LABELS[kind] },
+                  ...(kind === "platform"
+                    ? []
+                    : [
+                        {
+                          label: isDistributor ? "Clients finaux" : "Distributeur",
+                          value: organizationLinkLabel(data),
+                        },
+                      ]),
                   { label: "E-mail de contact", value: data.contactEmail ?? "—" },
                   { label: "Téléphone", value: data.contactPhone ?? "—" },
                   { label: "Pays", value: data.countryCode ?? "—" },
@@ -130,6 +163,12 @@ export function OrganizationDetail({ id }: { id: string }) {
             </CardContent>
           </Card>
         </TabsContent>
+
+        {isDistributor ? (
+          <TabsContent value="clients" className="pt-4">
+            <OrganizationClientsCard distributor={data} />
+          </TabsContent>
+        ) : null}
 
         <TabsContent value="users" className="pt-4">
           <OrganizationUsersCard organizationId={data.id} organizationName={data.name} />
@@ -150,5 +189,20 @@ export function OrganizationDetail({ id }: { id: string }) {
 
       <OrganizationFormDialog organization={data} open={editOpen} onOpenChange={setEditOpen} />
     </div>
+  );
+}
+
+/** Distributeur d'un client final (lien vers sa fiche), ou « Client direct SISBM ». */
+function DistributorLine({ distributor }: { distributor: OrganizationDistributor | null }) {
+  if (!distributor) return <span>Client direct SISBM</span>;
+  return (
+    <Link
+      href={`/dashboard/entreprises/${distributor.id}`}
+      prefetch={false}
+      className="inline-flex items-center gap-1 hover:underline"
+    >
+      <Network className="size-3.5" />
+      Distributeur : {distributor.name}
+    </Link>
   );
 }

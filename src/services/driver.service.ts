@@ -45,6 +45,26 @@ export const driverService = {
     await api.delete(scopedPath(`/drivers/${id}`));
   },
 
+  /**
+   * PUT [/admin]/drivers/:id/photo — multipart, champ `photo` (JPG, PNG, WebP, 5 Mo max).
+   * Envoyée sur Cloudinary (dossier `driver`) ; remplace la photo précédente.
+   */
+  async uploadPhoto(id: string, photo: File): Promise<Driver> {
+    const body = new FormData();
+    body.append("photo", photo);
+    // L'instance impose `application/json`, qui ferait convertir le FormData en JSON par axios.
+    const { data } = await api.put<ApiResponse<Driver>>(scopedPath(`/drivers/${id}/photo`), body, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
+    return data.data;
+  },
+
+  /** DELETE [/admin]/drivers/:id/photo — retire la photo. */
+  async removePhoto(id: string): Promise<Driver> {
+    const { data } = await api.delete<ApiResponse<Driver>>(scopedPath(`/drivers/${id}/photo`));
+    return data.data;
+  },
+
   /** PUT [/admin]/drivers/:id/vehicle — `null` détache. */
   async assignVehicle(id: string, vehicleId: string | null): Promise<Driver> {
     const { data } = await api.put<ApiResponse<Driver>>(scopedPath(`/drivers/${id}/vehicle`), { vehicleId });

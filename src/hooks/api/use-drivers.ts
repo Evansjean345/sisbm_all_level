@@ -60,6 +60,21 @@ export function useUpdateDriver() {
   });
 }
 
+/** Envoie (ou remplace) la photo d'un conducteur. */
+export function useUploadDriverPhoto() {
+  const invalidate = useInvalidateDrivers();
+  return useMutation({
+    mutationFn: ({ id, photo }: { id: string; photo: File }) => driverService.uploadPhoto(id, photo),
+    onSuccess: invalidate,
+  });
+}
+
+/** Retire la photo d'un conducteur. */
+export function useDeleteDriverPhoto() {
+  const invalidate = useInvalidateDrivers();
+  return useMutation({ mutationFn: (id: string) => driverService.removePhoto(id), onSuccess: invalidate });
+}
+
 export function useDeleteDriver() {
   const invalidate = useInvalidateDrivers();
   return useMutation({ mutationFn: (id: string) => driverService.remove(id), onSuccess: invalidate });

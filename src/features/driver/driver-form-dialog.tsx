@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm } from "react-hook-form";
@@ -22,8 +22,9 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { type DriverPhotoChange, DriverPhotoPicker, NO_PHOTO_CHANGE } from "@/features/driver/driver-photo-picker";
 import { DriverOrganizationSelect, DriverVehicleSelect } from "@/features/driver/driver-selects";
-import { useCreateDriver, useUpdateDriver } from "@/hooks/api/use-drivers";
+import { useCreateDriver, useDeleteDriverPhoto, useUpdateDriver, useUploadDriverPhoto } from "@/hooks/api/use-drivers";
 import { getErrorMessage } from "@/lib/axios";
 import {
   type CreateDriverPayload,
@@ -105,13 +106,33 @@ export function DriverFormDialog({
 }) {
   const create = useCreateDriver();
   const update = useUpdateDriver();
-  const pending = create.isPending || update.isPending;
+  const uploadPhoto = useUploadDriverPhoto();
+  const deletePhoto = useDeleteDriverPhoto();
+  const [photo, setPhoto] = useState<DriverPhotoChange>(NO_PHOTO_CHANGE);
+  const pending = create.isPending || update.isPending || uploadPhoto.isPending || deletePhoto.isPending;
   const form = useForm<Values>({ resolver: zodResolver(schema), defaultValues: toDefaults(driver) });
   const organizationId = form.watch("organizationId");
+  const firstName = form.watch("firstName");
+  const lastName = form.watch("lastName");
 
   useEffect(() => {
-    if (open) form.reset(toDefaults(driver, defaultOrganizationId));
+    if (!open) return;
+    form.reset(toDefaults(driver, defaultOrganizationId));
+    setPhoto(NO_PHOTO_CHANGE);
   }, [open, driver, defaultOrganizationId, form]);
+
+  /**
+   * Photo appliquée APRÈS l'enregistrement du conducteur (Cloudinary, dossier
+   * `driver`). Un échec n'annule pas le conducteur : il est signalé à part.
+   */
+  async function applyPhoto(driverId: string) {
+    try {
+      if (photo.file) await uploadPhoto.mutateAsync({ id: driverId, photo: photo.file });
+      else if (photo.remove) await deletePhoto.mutateAsync(driverId);
+    } catch (error) {
+      toast.error("Photo non enregistrée", { description: getErrorMessage(error) });
+    }
+  }
 
   function onSubmit(values: Values) {
     const nom = `${values.firstName} ${values.lastName}`;
@@ -132,7 +153,8 @@ export function DriverFormDialog({
       update.mutate(
         { id: driver.id, payload },
         {
-          onSuccess: () => {
+          onSuccess: async () => {
+            await applyPhoto(driver.id);
             toast.success("Conducteur modifié", { description: nom });
             onOpenChange(false);
           },
@@ -158,7 +180,8 @@ export function DriverFormDialog({
       notes: opt(values.notes),
     };
     create.mutate(payload, {
-      onSuccess: (created) => {
+      onSuccess: async (created) => {
+        await applyPhoto(created.id);
         toast.success("Conducteur créé", {
           description: values.organizationId ? nom : `${nom} — dans le vivier (sans organisation).`,
         });
@@ -200,6 +223,13 @@ export function DriverFormDialog({
 
         <form id="driver-form" noValidate onSubmit={form.handleSubmit(onSubmit)}>
           <FieldGroup className="gap-4">
+            <DriverPhotoPicker
+              name={`${firstName} ${lastName}`.trim()}
+              currentUrl={driver?.photoUrl}
+              value={photo}
+              onChange={setPhoto}
+              disabled={pending}
+            />
             <Controller
               control={form.control}
               name="organizationId"

@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import Link from "next/link";
 
-import { Building2, Download, Plus, PowerOff, RefreshCw, Search } from "lucide-react";
+import { Building2, Download, Network, Plus, PowerOff, RefreshCw, Search } from "lucide-react";
 
 import { MetricCard, metricGridClass } from "@/components/metric-card";
 import { PageHeader } from "@/components/page-header";
@@ -17,12 +17,22 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/in
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { OrganizationFormDialog } from "@/features/entreprises/organization-form-dialog";
+import {
+  kindOf,
+  ORGANIZATION_KIND_LABELS,
+  OrganizationKindBadge,
+  organizationLinkLabel,
+  useDistributors,
+} from "@/features/entreprises/organization-kind";
 import { OrganizationRowActions } from "@/features/entreprises/organization-row-actions";
 import { useOrganizations } from "@/hooks/api/use-organizations";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { downloadCsv, formatDate } from "@/lib/format";
+import type { Organization } from "@/types/organization";
 
 const ALL = "all";
+/** Filtre « type » : distributeurs, clients finaux (tous), ou clients directs de SISBM. */
+type KindFilter = typeof ALL | "distributor" | "end_client" | "direct";
 
 /**
  * Entreprises clientes.
@@ -34,16 +44,22 @@ const ALL = "all";
 export function Organizations() {
   const [search, setSearch] = useState("");
   const [activity, setActivity] = useState<string>(ALL);
+  const [kind, setKind] = useState<KindFilter>(ALL);
+  const [distributor, setDistributor] = useState<string>(ALL);
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(25);
   const [createOpen, setCreateOpen] = useState(false);
   const debouncedSearch = useDebouncedValue(search.trim());
 
+  const { distributors } = useDistributors();
   const organizations = useOrganizations({
     page,
     perPage,
     search: debouncedSearch || undefined,
     isActive: activity === ALL ? undefined : activity === "active",
+    kind: kindParam(kind, distributor),
+    distributorId: distributor !== ALL ? distributor : undefined,
+    direct: distributor === ALL && kind === "direct" ? true : undefined,
   });
 
   const rows = organizations.data?.data ?? [];
@@ -56,6 +72,8 @@ export function Organizations() {
       rows.map((organization) => ({
         code: organization.code,
         nom: organization.name,
+        type: ORGANIZATION_KIND_LABELS[kindOf(organization)],
+        distribution: organizationLinkLabel(organization),
         email: organization.contactEmail ?? "",
         telephone: organization.contactPhone ?? "",
         pays: organization.countryCode ?? "",
@@ -70,7 +88,7 @@ export function Organizations() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title="Entreprises"
-        description="Organisations clientes de la plateforme : création, coordonnées et comptes rattachés."
+        description="Distributeurs et clients finaux : création, rattachement d'un client final à son distributeur, comptes."
         actions={
           <>
             <Button variant="outline" onClick={exportCsv} disabled={rows.length === 0}>
@@ -111,6 +129,51 @@ export function Organizations() {
           </InputGroupAddon>
         </InputGroup>
         <div className="flex flex-1 flex-wrap items-center gap-2 xl:justify-end">
+          <Select
+            value={kind}
+            onValueChange={(value) => {
+              setKind(value as KindFilter);
+              if (value === "distributor" || value === "direct") setDistributor(ALL);
+              setPage(1);
+            }}
+          >
+            <SelectTrigger size="sm">
+              <span className="text-muted-foreground">Type :</span>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent position="popper" align="end">
+              <SelectGroup>
+                <SelectItem value={ALL}>Tous</SelectItem>
+                <SelectItem value="distributor">Distributeurs</SelectItem>
+                <SelectItem value="end_client">Clients finaux</SelectItem>
+                <SelectItem value="direct">Clients directs SISBM</SelectItem>
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+          <Select
+            value={distributor}
+            onValueChange={(value) => {
+              setDistributor(value);
+              if (value !== ALL) setKind("end_client");
+              setPage(1);
+            }}
+          >
+            <SelectTrigger size="sm" aria-label="Clients finaux d'un distributeur">
+              <Network className="text-muted-foreground" />
+              <span className="text-muted-foreground">Distributeur :</span>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent position="popper" align="end">
+              <SelectGroup>
+                <SelectItem value={ALL}>Tous</SelectItem>
+                {distributors.map((d) => (
+                  <SelectItem key={d.id} value={d.id}>
+                    {d.name}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
           <Select
             value={activity}
             onValueChange={(value) => {
@@ -159,11 +222,7 @@ export function Organizations() {
               <EmptyState
                 icon={<Building2 />}
                 title="Aucune entreprise"
-                description={
-                  debouncedSearch
-                    ? "Aucun résultat pour cette recherche."
-                    : "Créez votre première organisation cliente."
-                }
+                description={emptyDescription(distributor !== ALL, Boolean(debouncedSearch))}
                 action={
                   <Button size="sm" onClick={() => setCreateOpen(true)}>
                     <Plus data-icon="inline-start" />
@@ -179,6 +238,8 @@ export function Organizations() {
                   <TableHeader>
                     <TableRow>
                       <TableHead>Entreprise</TableHead>
+                      <TableHead>Type</TableHead>
+                      <TableHead className="hidden sm:table-cell">Distribution</TableHead>
                       <TableHead className="hidden md:table-cell">Contact</TableHead>
                       <TableHead className="hidden lg:table-cell">Pays / fuseau</TableHead>
                       <TableHead>État</TableHead>
@@ -200,6 +261,12 @@ export function Organizations() {
                             <span className="font-medium">{organization.name}</span>
                             <span className="font-mono text-muted-foreground text-xs">{organization.code}</span>
                           </Link>
+                        </TableCell>
+                        <TableCell>
+                          <OrganizationKindBadge kind={kindOf(organization)} />
+                        </TableCell>
+                        <TableCell className="hidden sm:table-cell">
+                          <OrganizationLink organization={organization} />
                         </TableCell>
                         <TableCell className="hidden md:table-cell">
                           <div className="flex flex-col">
@@ -248,4 +315,47 @@ export function Organizations() {
       <OrganizationFormDialog open={createOpen} onOpenChange={setCreateOpen} />
     </div>
   );
+}
+
+/** Type demandé à l'API : un distributeur choisi ne liste que ses clients finaux. */
+function kindParam(kind: KindFilter, distributor: string): "distributor" | "end_client" | undefined {
+  if (distributor !== ALL) return "end_client";
+  return kind === "distributor" || kind === "end_client" ? kind : undefined;
+}
+
+function emptyDescription(byDistributor: boolean, searching: boolean): string {
+  if (byDistributor) return "Ce distributeur n'a encore aucun client final.";
+  if (searching) return "Aucun résultat pour cette recherche.";
+  return "Créez votre premier distributeur ou client final.";
+}
+
+/**
+ * Lien avec la distribution : le distributeur d'un client final (cliquable),
+ * ou le nombre de clients finaux d'un distributeur.
+ */
+function OrganizationLink({ organization }: { organization: Organization }) {
+  const kind = kindOf(organization);
+  if (kind === "end_client" && organization.distributor) {
+    return (
+      <Link
+        href={`/dashboard/entreprises/${organization.distributor.id}`}
+        prefetch={false}
+        className="text-sm hover:underline"
+      >
+        Via {organization.distributor.name}
+      </Link>
+    );
+  }
+  if (kind === "distributor" && (organization.endClientsCount ?? 0) > 0) {
+    return (
+      <Link
+        href={`/dashboard/entreprises/${organization.id}?onglet=clients`}
+        prefetch={false}
+        className="text-sm hover:underline"
+      >
+        {organizationLinkLabel(organization)}
+      </Link>
+    );
+  }
+  return <span className="text-muted-foreground text-sm">{organizationLinkLabel(organization)}</span>;
 }

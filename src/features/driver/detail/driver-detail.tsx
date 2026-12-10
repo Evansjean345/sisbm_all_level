@@ -16,6 +16,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { DriverGroupsCard } from "@/features/driver/detail/driver-groups-card";
 import { DriverOrganizationCard } from "@/features/driver/detail/driver-organization-card";
 import { DriverVehicleCard } from "@/features/driver/detail/driver-vehicle-card";
+import { DriverAvatar } from "@/features/driver/driver-avatar";
 import { DriverFormDialog } from "@/features/driver/driver-form-dialog";
 import { DriverRowActions } from "@/features/driver/driver-row-actions";
 import { licenseState } from "@/features/driver/license-state";
@@ -55,19 +56,22 @@ export function DriverDetail({ id }: { id: string }) {
       </div>
 
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div className="flex min-w-0 flex-col gap-2">
-          <h1 className="font-medium text-2xl leading-none tracking-tight sm:text-3xl">{d.fullName}</h1>
-          <div className="flex flex-wrap items-center gap-2 text-muted-foreground text-sm">
-            <span>{d.employeeCode ? `Matricule ${d.employeeCode}` : "Sans matricule"}</span>
-            <StatusBadge tone={meta.tone}>{meta.label}</StatusBadge>
-            <StatusBadge tone={d.organizationId ? "info" : "neutral"} dot={false}>
-              {organization?.name ?? (d.organizationId ? "Organisation" : "Vivier")}
-            </StatusBadge>
-            {permis ? (
-              <StatusBadge tone={permis === "expired" ? "danger" : "warning"} dot={false}>
-                Permis {permis === "expired" ? "expiré" : "bientôt expiré"}
+        <div className="flex min-w-0 items-center gap-4">
+          <DriverAvatar name={d.fullName} photoUrl={d.photoUrl} className="size-16 text-lg" />
+          <div className="flex min-w-0 flex-col gap-2">
+            <h1 className="font-medium text-2xl leading-none tracking-tight sm:text-3xl">{d.fullName}</h1>
+            <div className="flex flex-wrap items-center gap-2 text-muted-foreground text-sm">
+              <span>{d.employeeCode ? `Matricule ${d.employeeCode}` : "Sans matricule"}</span>
+              <StatusBadge tone={meta.tone}>{meta.label}</StatusBadge>
+              <StatusBadge tone={d.organizationId ? "info" : "neutral"} dot={false}>
+                {organization?.name ?? (d.organizationId ? "Organisation" : "Vivier")}
               </StatusBadge>
-            ) : null}
+              {permis ? (
+                <StatusBadge tone={permis === "expired" ? "danger" : "warning"} dot={false}>
+                  Permis {permis === "expired" ? "expiré" : "bientôt expiré"}
+                </StatusBadge>
+              ) : null}
+            </div>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">

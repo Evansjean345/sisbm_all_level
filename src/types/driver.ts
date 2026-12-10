@@ -47,6 +47,8 @@ export interface Driver {
   licenseExpiresOn: string | null;
   status: DriverStatus;
   notes: string | null;
+  /** Photo (Cloudinary, dossier `driver`) ; `null` sans photo. */
+  photoUrl?: string | null;
   createdAt: string;
   updatedAt: string;
   /** Résumé du véhicule rattaché (listes, détail). */

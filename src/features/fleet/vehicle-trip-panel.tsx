@@ -18,6 +18,7 @@ import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FLEET_STATE_META, fleetState } from "@/features/fleet/fleet-state";
 import { type ReplayState, TripReplay } from "@/features/fleet/trip-replay";
+import { VehicleDriverBanner } from "@/features/fleet/vehicle-driver-banner";
 import { PERIOD_LABELS, type TrackPeriod } from "@/features/fleet/use-track-range";
 import { formatDateTime, formatNumber, formatRelative, toNumber } from "@/lib/format";
 import { formatDuration } from "@/lib/track";
@@ -97,6 +98,7 @@ export function VehicleTripPanel(props: VehicleTripPanelProps) {
 
   return (
     <Card size="sm" className={cn("gap-3 shadow-lg", props.className)}>
+      <VehicleDriverBanner vehicleId={vehicle.id} />
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           {vehicle.registration}

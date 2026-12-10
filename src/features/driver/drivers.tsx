@@ -19,6 +19,7 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/in
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { OrganizationCell } from "@/features/common/organization/organization-select";
+import { DriverAvatar } from "@/features/driver/driver-avatar";
 import { DriverFormDialog } from "@/features/driver/driver-form-dialog";
 import { DriverRowActions } from "@/features/driver/driver-row-actions";
 import { ALL_ORGANIZATIONS, DriverOrganizationFilter, NO_ORGANIZATION } from "@/features/driver/driver-selects";
@@ -241,12 +242,15 @@ export function Drivers({ organizationId: scoped }: { organizationId?: string } 
                             <Link
                               href={`/dashboard/driver/${d.id}`}
                               prefetch={false}
-                              className="flex flex-col hover:underline"
+                              className="flex items-center gap-3 hover:underline"
                             >
-                              <span className="font-medium">{d.fullName}</span>
-                              {d.employeeCode ? (
-                                <span className="text-muted-foreground text-xs">{d.employeeCode}</span>
-                              ) : null}
+                              <DriverAvatar name={d.fullName} photoUrl={d.photoUrl} />
+                              <span className="flex flex-col">
+                                <span className="font-medium">{d.fullName}</span>
+                                {d.employeeCode ? (
+                                  <span className="text-muted-foreground text-xs">{d.employeeCode}</span>
+                                ) : null}
+                              </span>
                             </Link>
                           </TableCell>
                           {scoped ? null : (
