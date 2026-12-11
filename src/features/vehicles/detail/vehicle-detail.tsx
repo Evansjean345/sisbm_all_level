@@ -20,6 +20,7 @@ import { CommandHistoryTable } from "@/features/common/commands/command-history-
 import { SecurityActions } from "@/features/common/commands/security-actions";
 import { PositionCard } from "@/features/vehicles/detail/position-card";
 import { VehicleDriversCard } from "@/features/vehicles/detail/vehicle-drivers-card";
+import { VehicleOrganizationCard } from "@/features/vehicles/organization/vehicle-organization-card";
 import { VehicleScheduleCard } from "@/features/vehicles/detail/vehicle-schedule-card";
 import { SpeedLimitDialog } from "@/features/vehicles/speed-limit-dialog";
 import { VehicleFormDialog } from "@/features/vehicles/vehicle-form-dialog";
@@ -136,6 +137,7 @@ export function VehicleDetailView({ id }: { id: string }) {
         </div>
 
         <div className="flex flex-col gap-4">
+          <VehicleOrganizationCard vehicle={v} />
           <Card>
             <CardHeader className="border-b">
               <CardTitle>Tracker monté</CardTitle>

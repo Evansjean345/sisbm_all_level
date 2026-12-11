@@ -48,3 +48,35 @@ export function useDeleteVehicle() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.vehicles.all }),
   });
 }
+
+/**
+ * Effets d'un transfert du véhicule vers `organizationId` (aperçu, sans rien
+ * modifier). Toujours relu : une commande peut démarrer entre deux ouvertures.
+ */
+export function useVehicleTransferPreview(id: string, organizationId: string | undefined) {
+  return useQuery({
+    queryKey: queryKeys.vehicles.transferPreview(id, organizationId ?? ""),
+    queryFn: () => vehicleService.previewOrganization(id, organizationId as string),
+    enabled: Boolean(organizationId),
+    staleTime: 0,
+    gcTime: 0,
+  });
+}
+
+/**
+ * DÉPLACE un véhicule vers une autre organisation. Rafraîchit tout ce qui en
+ * dépend : véhicules, conducteurs détachés, boîtiers, carte temps réel.
+ */
+export function useAssignVehicleOrganization() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, organizationId }: { id: string; organizationId: string }) =>
+      vehicleService.assignOrganization(id, organizationId),
+    onSuccess: () =>
+      Promise.all(
+        [queryKeys.vehicles.all, queryKeys.drivers.all, queryKeys.devices.all, ["fleet"] as const].map((queryKey) =>
+          queryClient.invalidateQueries({ queryKey }),
+        ),
+      ),
+  });
+}

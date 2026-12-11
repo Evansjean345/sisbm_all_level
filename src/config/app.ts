@@ -7,6 +7,7 @@ import type { AccessLevel } from "@/lib/access/levels";
 export const APP_LEVEL: AccessLevel = 1;
 
 export const APP_META = {
+  icon: "../assets/sisbm-core.jpeg",
   title: "SISBM CORE — Super Admin",
   description:
     "Exploitation de la plateforme SISBM CORE : organisations, trackers, canaux flespi et supervision globale.",

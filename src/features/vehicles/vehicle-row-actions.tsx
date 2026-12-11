@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import Link from "next/link";
 
-import { Eye, Gauge, MoreVertical, Pencil, Trash2 } from "lucide-react";
+import { ArrowRightLeft, Eye, Gauge, MoreVertical, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -18,6 +18,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { VehicleMoveDialog } from "@/features/vehicles/organization/vehicle-move-dialog";
 import { SpeedLimitDialog } from "@/features/vehicles/speed-limit-dialog";
 import { VehicleFormDialog } from "@/features/vehicles/vehicle-form-dialog";
 import { useDeleteVehicle } from "@/hooks/api/use-vehicles";
@@ -33,11 +34,14 @@ export function VehicleRowActions({
   onDeleted?: () => void;
   showView?: boolean;
 }) {
-  const [dialog, setDialog] = useState<"edit" | "speed" | "delete" | null>(null);
+  const [dialog, setDialog] = useState<"edit" | "speed" | "move" | "delete" | null>(null);
   const remove = useDeleteVehicle();
 
   // Consultation seule (opérateur, niveau 3) : un lien vers la fiche, sans menu d'édition.
-  const canWrite = useOptionalAccess()?.can("vehicle:write") ?? false;
+  const access = useOptionalAccess();
+  const canWrite = access?.can("vehicle:write") ?? false;
+  // Déplacer vers une autre organisation : exploitant seulement (`/admin/*`).
+  const canMove = access?.isPlatform ?? false;
   if (!canWrite) {
     return showView ? (
       <Button asChild variant="ghost" size="icon-sm" aria-label={`Voir ${vehicle.registration}`}>
@@ -74,6 +78,12 @@ export function VehicleRowActions({
               <Gauge />
               Limite de vitesse
             </DropdownMenuItem>
+            {canMove ? (
+              <DropdownMenuItem onClick={() => setDialog("move")}>
+                <ArrowRightLeft />
+                Changer d'organisation
+              </DropdownMenuItem>
+            ) : null}
           </DropdownMenuGroup>
           <DropdownMenuSeparator />
           <DropdownMenuItem variant="destructive" onClick={() => setDialog("delete")}>
@@ -85,6 +95,14 @@ export function VehicleRowActions({
 
       <VehicleFormDialog vehicle={vehicle} open={dialog === "edit"} onOpenChange={(o) => !o && setDialog(null)} />
       <SpeedLimitDialog vehicle={vehicle} open={dialog === "speed"} onOpenChange={(o) => !o && setDialog(null)} />
+      {canMove ? (
+        <VehicleMoveDialog
+          vehicle={vehicle}
+          currentOrganizationName={vehicle.organization?.name}
+          open={dialog === "move"}
+          onOpenChange={(o) => !o && setDialog(null)}
+        />
+      ) : null}
       <ConfirmDialog
         open={dialog === "delete"}
         onOpenChange={(o) => !o && setDialog(null)}

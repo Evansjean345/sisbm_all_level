@@ -85,3 +85,41 @@ export interface CreateVehiclePayload {
 }
 
 export type UpdateVehiclePayload = Partial<Omit<CreateVehiclePayload, "vin">>;
+
+/**
+ * Effets d'un transfert de véhicule vers une autre organisation
+ * (`[GET aperçu | PUT] /admin/vehicles/:id/organization`).
+ */
+export interface VehicleTransferEffects {
+  /** Tracker monté, transféré avec le véhicule. */
+  device: { id: string; imei: string } | null;
+  driversDetached: number;
+  vehicleGroupsLeft: number;
+  /** Souscriptions de l'organisation quittée dont le véhicule sort (via leur groupe). */
+  subscriptionsLeft: number;
+  deviceGroupsLeft: number;
+  geofencesLeft: number;
+  speedPoliciesLeft: number;
+  schedulesLeft: number;
+  ruleTargetsLeft: number;
+  /** Règles de l'organisation quittée dont une condition visait ce véhicule : à revoir. */
+  rulesReferencing: { id: string; name: string }[];
+  pendingCutsCancelled: number;
+  openTripClosed: boolean;
+}
+
+/** Aperçu, sans rien modifier : effets et blocages. */
+export type VehicleTransferPreview =
+  | { unchanged: true }
+  | (VehicleTransferEffects & {
+      unchanged: false;
+      /** Vide : transfert possible. */
+      blockers: ("command_in_flight" | "registration_taken")[];
+      target: { vehicleCount: number };
+    });
+
+/** Réponse du transfert : le véhicule, ses organisations et les effets appliqués. */
+export type VehicleOrganizationChange = Vehicle & {
+  organization: OrganizationSummary | null;
+  previousOrganization?: OrganizationSummary | null;
+} & ({ unchanged: true } | (VehicleTransferEffects & { unchanged: false }));

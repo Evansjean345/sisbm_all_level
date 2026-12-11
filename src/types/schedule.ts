@@ -160,7 +160,11 @@ export interface VehicleScheduleStatus {
       lastOutcome: EnforcementOutcome | null;
       evaluatedAt: string;
     } | null;
-    nextDecision: { outcome: EnforcementOutcome; action: EnforcementAction | null };
+    /**
+     * Plus renvoyé par l'API depuis l'automatisation des plages horaires
+     * (`/vehicles/:id/schedule-status`) : facultatif.
+     */
+    nextDecision?: { outcome: EnforcementOutcome; action: EnforcementAction | null };
     commandInFlight: boolean;
   } | null;
   lastConfirmedEngineCommand: { commandType: "engine_cut" | "engine_restore"; origin: string; at: string } | null;

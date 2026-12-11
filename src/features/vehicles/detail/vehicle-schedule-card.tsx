@@ -94,11 +94,15 @@ export function VehicleScheduleCard({ vehicleId }: { vehicleId: string }) {
 
             {status.data.enforcement ? (
               <div className="flex flex-wrap items-center gap-2 border-t pt-3 text-muted-foreground text-xs">
-                <span>Prochain passage du moteur :</span>
-                <OutcomeBadge
-                  outcome={status.data.enforcement.nextDecision.outcome}
-                  action={status.data.enforcement.nextDecision.action}
-                />
+                {status.data.enforcement.nextDecision ? (
+                  <>
+                    <span>Prochain passage du moteur :</span>
+                    <OutcomeBadge
+                      outcome={status.data.enforcement.nextDecision.outcome}
+                      action={status.data.enforcement.nextDecision.action}
+                    />
+                  </>
+                ) : null}
                 {status.data.lastConfirmedEngineCommand ? (
                   <span>
                     · dernière commande confirmée :{" "}

@@ -52,6 +52,8 @@ export const queryKeys = {
     all: ["vehicles"] as const,
     list: (params: VehicleListParams) => ["vehicles", "list", params] as const,
     detail: (id: string) => ["vehicles", "detail", id] as const,
+    transferPreview: (id: string, organizationId: string) =>
+      ["vehicles", "transfer-preview", id, organizationId] as const,
   },
   devices: {
     all: ["devices"] as const,

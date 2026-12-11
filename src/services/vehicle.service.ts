@@ -6,6 +6,8 @@ import type {
   Vehicle,
   VehicleDetail,
   VehicleListParams,
+  VehicleOrganizationChange,
+  VehicleTransferPreview,
 } from "@/types/vehicle";
 
 /**
@@ -50,6 +52,28 @@ export const vehicleService = {
   /** PATCH [/admin]/vehicles/:id — ex. { speedLimitKph: 120 } */
   async update(id: string, payload: UpdateVehiclePayload): Promise<Vehicle> {
     const { data } = await api.patch<ApiResponse<Vehicle>>(scopedPath(`/vehicles/${id}`), payload);
+    return data.data;
+  },
+
+  /**
+   * GET /admin/vehicles/:id/organization/preview — effets d'un transfert vers
+   * `organizationId`, sans rien modifier (plateforme seulement).
+   */
+  async previewOrganization(id: string, organizationId: string): Promise<VehicleTransferPreview> {
+    const { data } = await api.get<ApiResponse<VehicleTransferPreview>>(`/admin/vehicles/${id}/organization/preview`, {
+      params: { organizationId },
+    });
+    return data.data;
+  },
+
+  /**
+   * PUT /admin/vehicles/:id/organization — DÉPLACE le véhicule (et son tracker)
+   * vers une autre organisation. Plateforme seulement.
+   */
+  async assignOrganization(id: string, organizationId: string): Promise<VehicleOrganizationChange> {
+    const { data } = await api.put<ApiResponse<VehicleOrganizationChange>>(`/admin/vehicles/${id}/organization`, {
+      organizationId,
+    });
     return data.data;
   },
 
