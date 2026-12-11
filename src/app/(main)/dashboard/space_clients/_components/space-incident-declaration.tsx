@@ -10,10 +10,29 @@ import { toast } from "sonner";
 import { EmptyState, ErrorState, LoadingRows } from "@/components/query-state";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  Field,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useDeclareIncident, useIncidents } from "@/hooks/api/use-incidents";
 import { useVehicles } from "@/hooks/api/use-vehicles";
@@ -32,13 +51,21 @@ import {
 
 const NONE = "__none__";
 
-type Champ = "vehicleId" | "occurredAt" | "nature" | "description" | "reporterName" | "reporterContact";
+type Champ =
+  | "vehicleId"
+  | "occurredAt"
+  | "nature"
+  | "description"
+  | "reporterName"
+  | "reporterContact";
 type Erreurs = Partial<Record<Champ, string>>;
 
 /** Maintenant, au format de `<input type="datetime-local">` (heure du poste). */
 function maintenantLocal(): string {
   const d = new Date();
-  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000)
+    .toISOString()
+    .slice(0, 16);
 }
 
 /**
@@ -49,8 +76,15 @@ function maintenantLocal(): string {
  * catégorie, gravité) ; l'historique montre les déclarations avec le statut
  * de suivi tel que le client le verrait.
  */
-export function SpaceIncidentDeclaration({ organizationId }: { organizationId: string }) {
-  const vehicles = useVehicles({ organizationId, perPage: 100 }, { enabled: Boolean(organizationId) });
+export function SpaceIncidentDeclaration({
+  organizationId,
+}: {
+  organizationId: string;
+}) {
+  const vehicles = useVehicles(
+    { organizationId, perPage: 100 },
+    { enabled: Boolean(organizationId) },
+  );
   const declarations = useIncidents({
     organizationId,
     declared: true,
@@ -69,7 +103,8 @@ export function SpaceIncidentDeclaration({ organizationId }: { organizationId: s
 
   const vehicules = vehicles.data?.data ?? [];
   const lignes = declarations.data?.data ?? [];
-  const aucunVehicule = !vehicles.isPending && !vehicles.isError && vehicules.length === 0;
+  const aucunVehicule =
+    !vehicles.isPending && !vehicles.isError && vehicules.length === 0;
 
   function reinitialiser() {
     setVehicleId("");
@@ -94,14 +129,19 @@ export function SpaceIncidentDeclaration({ organizationId }: { organizationId: s
     event.preventDefault();
     const date = new Date(occurredAt);
     const e: Erreurs = {};
-    if (!vehicules.some((v) => v.id === vehicleId)) e.vehicleId = "Choisissez un véhicule de ce client.";
-    if (!Number.isFinite(date.getTime())) e.occurredAt = "Renseignez une date et une heure valides.";
+    if (!vehicules.some((v) => v.id === vehicleId))
+      e.vehicleId = "Choisissez un véhicule de ce client.";
+    if (!Number.isFinite(date.getTime()))
+      e.occurredAt = "Renseignez une date et une heure valides.";
     else if (date.getTime() > Date.now())
-      e.occurredAt = "La date et l’heure du constat ne peuvent pas être dans le futur.";
+      e.occurredAt =
+        "La date et l’heure du constat ne peuvent pas être dans le futur.";
     if (!nature) e.nature = "Choisissez la nature du constat.";
     if (!description.trim()) e.description = "Décrivez le problème constaté.";
-    if (!reporterName.trim()) e.reporterName = "Renseignez le nom du déclarant.";
-    if (!reporterContact.trim()) e.reporterContact = "Renseignez ses coordonnées.";
+    if (!reporterName.trim())
+      e.reporterName = "Renseignez le nom du déclarant.";
+    if (!reporterContact.trim())
+      e.reporterContact = "Renseignez ses coordonnées.";
     setErreurs(e);
     if (Object.keys(e).length > 0 || !nature) {
       toast.error("Vérifiez les champs signalés.");
@@ -136,17 +176,21 @@ export function SpaceIncidentDeclaration({ organizationId }: { organizationId: s
 
   let aideVehicule = "La liste est limitée aux véhicules de ce client.";
   if (vehicles.isPending) aideVehicule = "Chargement des véhicules…";
-  else if (vehicles.isError) aideVehicule = "Impossible de charger les véhicules de ce client.";
-  else if (aucunVehicule) aideVehicule = "Aucun véhicule n’est rattaché à ce client.";
+  else if (vehicles.isError)
+    aideVehicule = "Impossible de charger les véhicules de ce client.";
+  else if (aucunVehicule)
+    aideVehicule = "Aucun véhicule n’est rattaché à ce client.";
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex min-w-0 flex-col gap-1">
-          <h2 className="font-semibold text-xl tracking-tight">Déclarer un incident</h2>
+          <h2 className="font-semibold text-xl tracking-tight">
+            Déclarer un constat
+          </h2>
           <p className="text-muted-foreground text-sm">
-            Saisissez, pour le compte du client, un problème constaté sur un de ses véhicules. Le dossier est ouvert et
-            suivi par l’équipe SISBM.
+            Saisissez, pour le compte du client, un problème constaté sur un de
+            ses véhicules. Le dossier est ouvert et suivi par l’équipe SISBM.
           </p>
         </div>
         <Button
@@ -157,7 +201,11 @@ export function SpaceIncidentDeclaration({ organizationId }: { organizationId: s
             setFormOpen((o) => !o);
           }}
         >
-          {formOpen ? <X data-icon="inline-start" /> : <Plus data-icon="inline-start" />}
+          {formOpen ? (
+            <X data-icon="inline-start" />
+          ) : (
+            <Plus data-icon="inline-start" />
+          )}
           {formOpen ? "Annuler" : "Nouvelle déclaration"}
         </Button>
       </div>
@@ -167,21 +215,26 @@ export function SpaceIncidentDeclaration({ organizationId }: { organizationId: s
           <CardHeader>
             <CardTitle>Nouvelle déclaration de constat</CardTitle>
             <CardDescription>
-              Décrivez ce que le client a observé : il n’a pas à identifier la cause technique.
+              Décrivez ce que le client a observé : il n’a pas à identifier la
+              cause technique.
             </CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={envoyer} noValidate>
               <FieldGroup className="grid gap-4 md:grid-cols-2">
                 <Field data-invalid={Boolean(erreurs.vehicleId)}>
-                  <FieldLabel htmlFor="declaration-vehicle">Véhicule concerné</FieldLabel>
+                  <FieldLabel htmlFor="declaration-vehicle">
+                    Véhicule concerné
+                  </FieldLabel>
                   <Select
                     value={vehicleId || NONE}
                     onValueChange={(v) => {
                       setVehicleId(v === NONE ? "" : v);
                       effacer("vehicleId");
                     }}
-                    disabled={vehicles.isPending || vehicles.isError || aucunVehicule}
+                    disabled={
+                      vehicles.isPending || vehicles.isError || aucunVehicule
+                    }
                   >
                     <SelectTrigger
                       id="declaration-vehicle"
@@ -192,7 +245,9 @@ export function SpaceIncidentDeclaration({ organizationId }: { organizationId: s
                     </SelectTrigger>
                     <SelectContent position="popper" className="max-h-72">
                       <SelectGroup>
-                        <SelectItem value={NONE}>Choisir un véhicule</SelectItem>
+                        <SelectItem value={NONE}>
+                          Choisir un véhicule
+                        </SelectItem>
                         {vehicules.map((v) => (
                           <SelectItem key={v.id} value={v.id}>
                             {v.registration}
@@ -202,12 +257,22 @@ export function SpaceIncidentDeclaration({ organizationId }: { organizationId: s
                       </SelectGroup>
                     </SelectContent>
                   </Select>
-                  <FieldDescription role={vehicles.isError ? "alert" : undefined}>{aideVehicule}</FieldDescription>
-                  {erreurs.vehicleId ? <FieldDescription role="alert">{erreurs.vehicleId}</FieldDescription> : null}
+                  <FieldDescription
+                    role={vehicles.isError ? "alert" : undefined}
+                  >
+                    {aideVehicule}
+                  </FieldDescription>
+                  {erreurs.vehicleId ? (
+                    <FieldDescription role="alert">
+                      {erreurs.vehicleId}
+                    </FieldDescription>
+                  ) : null}
                 </Field>
 
                 <Field data-invalid={Boolean(erreurs.occurredAt)}>
-                  <FieldLabel htmlFor="declaration-occurred-at">Date et heure du constat</FieldLabel>
+                  <FieldLabel htmlFor="declaration-occurred-at">
+                    Date et heure du constat
+                  </FieldLabel>
                   <Input
                     id="declaration-occurred-at"
                     type="datetime-local"
@@ -219,24 +284,39 @@ export function SpaceIncidentDeclaration({ organizationId }: { organizationId: s
                       effacer("occurredAt");
                     }}
                   />
-                  {erreurs.occurredAt ? <FieldDescription role="alert">{erreurs.occurredAt}</FieldDescription> : null}
+                  {erreurs.occurredAt ? (
+                    <FieldDescription role="alert">
+                      {erreurs.occurredAt}
+                    </FieldDescription>
+                  ) : null}
                 </Field>
 
                 <Field data-invalid={Boolean(erreurs.nature)}>
-                  <FieldLabel htmlFor="declaration-nature">Nature du constat</FieldLabel>
+                  <FieldLabel htmlFor="declaration-nature">
+                    Nature du constat
+                  </FieldLabel>
                   <Select
                     value={nature || NONE}
                     onValueChange={(v) => {
-                      setNature(INCIDENT_DECLARATION_NATURES.find((n) => n.value === v)?.value ?? "");
+                      setNature(
+                        INCIDENT_DECLARATION_NATURES.find((n) => n.value === v)
+                          ?.value ?? "",
+                      );
                       effacer("nature");
                     }}
                   >
-                    <SelectTrigger id="declaration-nature" className="w-full" aria-invalid={Boolean(erreurs.nature)}>
+                    <SelectTrigger
+                      id="declaration-nature"
+                      className="w-full"
+                      aria-invalid={Boolean(erreurs.nature)}
+                    >
                       <SelectValue placeholder="Choisir une situation" />
                     </SelectTrigger>
                     <SelectContent position="popper" className="max-h-72">
                       <SelectGroup>
-                        <SelectItem value={NONE}>Choisir une situation</SelectItem>
+                        <SelectItem value={NONE}>
+                          Choisir une situation
+                        </SelectItem>
                         {INCIDENT_DECLARATION_NATURES.map((n) => (
                           <SelectItem key={n.value} value={n.value}>
                             {n.label}
@@ -245,11 +325,17 @@ export function SpaceIncidentDeclaration({ organizationId }: { organizationId: s
                       </SelectGroup>
                     </SelectContent>
                   </Select>
-                  {erreurs.nature ? <FieldDescription role="alert">{erreurs.nature}</FieldDescription> : null}
+                  {erreurs.nature ? (
+                    <FieldDescription role="alert">
+                      {erreurs.nature}
+                    </FieldDescription>
+                  ) : null}
                 </Field>
 
                 <Field data-invalid={Boolean(erreurs.reporterName)}>
-                  <FieldLabel htmlFor="declaration-reporter">Nom du déclarant</FieldLabel>
+                  <FieldLabel htmlFor="declaration-reporter">
+                    Nom du déclarant
+                  </FieldLabel>
                   <Input
                     id="declaration-reporter"
                     autoComplete="off"
@@ -263,12 +349,16 @@ export function SpaceIncidentDeclaration({ organizationId }: { organizationId: s
                     }}
                   />
                   {erreurs.reporterName ? (
-                    <FieldDescription role="alert">{erreurs.reporterName}</FieldDescription>
+                    <FieldDescription role="alert">
+                      {erreurs.reporterName}
+                    </FieldDescription>
                   ) : null}
                 </Field>
 
                 <Field data-invalid={Boolean(erreurs.reporterContact)}>
-                  <FieldLabel htmlFor="declaration-contact">Coordonnées du déclarant</FieldLabel>
+                  <FieldLabel htmlFor="declaration-contact">
+                    Coordonnées du déclarant
+                  </FieldLabel>
                   <Input
                     id="declaration-contact"
                     autoComplete="off"
@@ -282,12 +372,19 @@ export function SpaceIncidentDeclaration({ organizationId }: { organizationId: s
                     }}
                   />
                   {erreurs.reporterContact ? (
-                    <FieldDescription role="alert">{erreurs.reporterContact}</FieldDescription>
+                    <FieldDescription role="alert">
+                      {erreurs.reporterContact}
+                    </FieldDescription>
                   ) : null}
                 </Field>
 
-                <Field className="md:col-span-2" data-invalid={Boolean(erreurs.description)}>
-                  <FieldLabel htmlFor="declaration-description">Description du problème</FieldLabel>
+                <Field
+                  className="md:col-span-2"
+                  data-invalid={Boolean(erreurs.description)}
+                >
+                  <FieldLabel htmlFor="declaration-description">
+                    Description du problème
+                  </FieldLabel>
                   <Textarea
                     id="declaration-description"
                     rows={4}
@@ -300,9 +397,14 @@ export function SpaceIncidentDeclaration({ organizationId }: { organizationId: s
                       effacer("description");
                     }}
                   />
-                  {erreurs.description ? <FieldDescription role="alert">{erreurs.description}</FieldDescription> : null}
+                  {erreurs.description ? (
+                    <FieldDescription role="alert">
+                      {erreurs.description}
+                    </FieldDescription>
+                  ) : null}
                   <FieldDescription>
-                    {description.length}/{INCIDENT_DESCRIPTION_MAX_LENGTH} caractères
+                    {description.length}/{INCIDENT_DESCRIPTION_MAX_LENGTH}{" "}
+                    caractères
                   </FieldDescription>
                 </Field>
               </FieldGroup>
@@ -321,7 +423,12 @@ export function SpaceIncidentDeclaration({ organizationId }: { organizationId: s
                 </Button>
                 <Button
                   type="submit"
-                  disabled={declare.isPending || vehicles.isPending || vehicles.isError || aucunVehicule}
+                  disabled={
+                    declare.isPending ||
+                    vehicles.isPending ||
+                    vehicles.isError ||
+                    aucunVehicule
+                  }
                 >
                   <Send data-icon="inline-start" />
                   {declare.isPending ? "Envoi…" : "Soumettre la déclaration"}
@@ -336,8 +443,8 @@ export function SpaceIncidentDeclaration({ organizationId }: { organizationId: s
         <CardHeader>
           <CardTitle>Historique des déclarations</CardTitle>
           <CardDescription>
-            Référence, véhicule, date et statut de suivi tel que le client le voit. L’analyse technique reste réservée à
-            l’équipe SISBM.
+            Référence, véhicule, date et statut de suivi tel que le client le
+            voit. L’analyse technique reste réservée à l’équipe SISBM.
           </CardDescription>
           <CardAction>
             <StatusBadge tone="neutral" dot={false}>
@@ -388,30 +495,38 @@ export function SpaceIncidentDeclaration({ organizationId }: { organizationId: s
                         <ArrowUpRight className="size-3.5 text-muted-foreground" />
                       </Link>
                       <p className="text-muted-foreground text-sm">
-                        {i.vehicle?.registration ?? "—"} · Déclaré le {formatDateTime(i.openedAt)} · constaté le{" "}
+                        {i.vehicle?.registration ?? "—"} · Déclaré le{" "}
+                        {formatDateTime(i.openedAt)} · constaté le{" "}
                         {formatDateTime(i.occurredAt)}
                       </p>
                       <p className="text-sm">
-                        {i.declaration ? declarationNatureLabel(i.declaration.nature) : i.title}
+                        {i.declaration
+                          ? declarationNatureLabel(i.declaration.nature)
+                          : i.title}
                       </p>
                       {i.description ? (
-                        <p className="whitespace-pre-line text-muted-foreground text-sm">{i.description}</p>
+                        <p className="whitespace-pre-line text-muted-foreground text-sm">
+                          {i.description}
+                        </p>
                       ) : null}
                       {i.declaration ? (
                         <p className="text-muted-foreground text-xs">
-                          Signalé par {i.declaration.reporterName} · {i.declaration.reporterContact}
+                          Signalé par {i.declaration.reporterName} ·{" "}
+                          {i.declaration.reporterContact}
                         </p>
                       ) : null}
                       {i.resolution ? (
                         <p className="text-sm">
-                          <span className="font-medium">Retour de SISBM :</span> {i.resolution}
+                          <span className="font-medium">Retour de SISBM :</span>{" "}
+                          {i.resolution}
                         </p>
                       ) : null}
                     </div>
                     <div className="flex shrink-0 flex-col items-start gap-1 sm:items-end">
                       <StatusBadge tone={suivi.tone}>{suivi.label}</StatusBadge>
                       <span className="text-muted-foreground text-xs">
-                        Dossier : {incidentStatusMeta[i.status].label.toLowerCase()}
+                        Dossier :{" "}
+                        {incidentStatusMeta[i.status].label.toLowerCase()}
                       </span>
                     </div>
                   </article>

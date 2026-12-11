@@ -5,7 +5,13 @@ import { useState } from "react";
 import Link from "next/link";
 
 import { cn } from "cn";
-import { MoreHorizontal, Plus, RefreshCw, Search, TriangleAlert } from "lucide-react";
+import {
+  MoreHorizontal,
+  Plus,
+  RefreshCw,
+  Search,
+  TriangleAlert,
+} from "lucide-react";
 
 import { PaginationBar } from "@/components/pagination-bar";
 import { EmptyState, ErrorState, LoadingRows } from "@/components/query-state";
@@ -19,9 +25,27 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from "@/components/ui/input-group";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { useIncidents } from "@/hooks/api/use-incidents";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { formatDateTime } from "@/lib/format";
@@ -53,7 +77,10 @@ export function SpaceIncidents({ organizationId }: { organizationId: string }) {
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(25);
   const [createOpen, setCreateOpen] = useState(false);
-  const [action, setAction] = useState<{ incident: Incident; target: IncidentStatus } | null>(null);
+  const [action, setAction] = useState<{
+    incident: Incident;
+    target: IncidentStatus;
+  } | null>(null);
   const debouncedSearch = useDebouncedValue(search.trim());
 
   const incidents = useIncidents({
@@ -68,11 +95,21 @@ export function SpaceIncidents({ organizationId }: { organizationId: string }) {
   const rows = incidents.data?.data ?? [];
   const meta = incidents.data?.meta;
   const counts = meta?.counts;
-  const tous = counts ? Object.values(counts).reduce((a, b) => a + b, 0) : undefined;
+  const tous = counts
+    ? Object.values(counts).reduce((a, b) => a + b, 0)
+    : undefined;
 
-  const filtres: Array<{ value: IncidentStatus | typeof ALL; label: string; n: number | undefined }> = [
+  const filtres: Array<{
+    value: IncidentStatus | typeof ALL;
+    label: string;
+    n: number | undefined;
+  }> = [
     { value: ALL, label: "Tous", n: tous },
-    ...INCIDENT_STATUSES.map((s) => ({ value: s, label: incidentStatusMeta[s].label, n: counts?.[s] })),
+    ...INCIDENT_STATUSES.map((s) => ({
+      value: s,
+      label: incidentStatusMeta[s].label,
+      n: counts?.[s],
+    })),
   ];
 
   return (
@@ -101,14 +138,18 @@ export function SpaceIncidents({ organizationId }: { organizationId: string }) {
               )}
             >
               {f.label}
-              <span className="text-muted-foreground tabular-nums">{f.n ?? "…"}</span>
+              <span className="text-muted-foreground tabular-nums">
+                {f.n ?? "…"}
+              </span>
             </button>
           ))}
         </div>
-        <Button onClick={() => setCreateOpen(true)}>
+        {/*
+         <Button onClick={() => setCreateOpen(true)}>
           <Plus data-icon="inline-start" />
-          Nouvel incident
+          déclarer un constat
         </Button>
+        */}
       </div>
 
       <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
@@ -171,8 +212,16 @@ export function SpaceIncidents({ organizationId }: { organizationId: string }) {
               </SelectGroup>
             </SelectContent>
           </Select>
-          <Button variant="outline" size="sm" onClick={() => incidents.refetch()} disabled={incidents.isFetching}>
-            <RefreshCw data-icon="inline-start" className={incidents.isFetching ? "animate-spin" : undefined} />
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => incidents.refetch()}
+            disabled={incidents.isFetching}
+          >
+            <RefreshCw
+              data-icon="inline-start"
+              className={incidents.isFetching ? "animate-spin" : undefined}
+            />
             Actualiser
           </Button>
         </div>
@@ -184,7 +233,10 @@ export function SpaceIncidents({ organizationId }: { organizationId: string }) {
             <LoadingRows rows={6} />
           ) : incidents.isError ? (
             <div className="px-4">
-              <ErrorState error={incidents.error} onRetry={() => incidents.refetch()} />
+              <ErrorState
+                error={incidents.error}
+                onRetry={() => incidents.refetch()}
+              />
             </div>
           ) : rows.length === 0 ? (
             <div className="px-4">
@@ -192,7 +244,10 @@ export function SpaceIncidents({ organizationId }: { organizationId: string }) {
                 icon={<TriangleAlert />}
                 title="Aucun incident"
                 description={
-                  status !== ALL || severity !== ALL || category !== ALL || debouncedSearch
+                  status !== ALL ||
+                  severity !== ALL ||
+                  category !== ALL ||
+                  debouncedSearch
                     ? "Aucun dossier ne correspond aux filtres."
                     : "Aucun incident n'a été déclaré pour ce client."
                 }
@@ -205,10 +260,14 @@ export function SpaceIncidents({ organizationId }: { organizationId: string }) {
                   <TableHeader>
                     <TableRow>
                       <TableHead>Incident</TableHead>
-                      <TableHead className="hidden md:table-cell">Catégorie</TableHead>
+                      <TableHead className="hidden md:table-cell">
+                        Catégorie
+                      </TableHead>
                       <TableHead>Gravité</TableHead>
                       <TableHead>Statut</TableHead>
-                      <TableHead className="hidden lg:table-cell">Ouvert</TableHead>
+                      <TableHead className="hidden lg:table-cell">
+                        Ouvert
+                      </TableHead>
                       <TableHead className="w-12">
                         <span className="sr-only">Actions</span>
                       </TableHead>
@@ -246,27 +305,39 @@ export function SpaceIncidents({ organizationId }: { organizationId: string }) {
                                 {formatDateTime(i.occurredAt)}
                               </span>
                               {i.resolution ? (
-                                <span className="line-clamp-1 text-muted-foreground text-xs" title={i.resolution}>
+                                <span
+                                  className="line-clamp-1 text-muted-foreground text-xs"
+                                  title={i.resolution}
+                                >
                                   Résolution : {i.resolution}
                                 </span>
                               ) : null}
                             </div>
                           </TableCell>
-                          <TableCell className="hidden md:table-cell">{incidentCategoryLabels[i.category]}</TableCell>
+                          <TableCell className="hidden md:table-cell">
+                            {incidentCategoryLabels[i.category]}
+                          </TableCell>
                           <TableCell>
-                            <StatusBadge tone={incidentSeverityMeta[i.severity].tone} dot={false}>
+                            <StatusBadge
+                              tone={incidentSeverityMeta[i.severity].tone}
+                              dot={false}
+                            >
                               {incidentSeverityMeta[i.severity].label}
                             </StatusBadge>
                           </TableCell>
                           <TableCell>
-                            <StatusBadge tone={incidentStatusMeta[i.status].tone}>
+                            <StatusBadge
+                              tone={incidentStatusMeta[i.status].tone}
+                            >
                               {incidentStatusMeta[i.status].label}
                             </StatusBadge>
                           </TableCell>
                           <TableCell className="hidden text-muted-foreground lg:table-cell">
                             <div className="flex flex-col text-xs">
                               <span>{formatDateTime(i.openedAt)}</span>
-                              {i.openedBy ? <span>par {i.openedBy.fullName}</span> : null}
+                              {i.openedBy ? (
+                                <span>par {i.openedBy.fullName}</span>
+                              ) : null}
                             </div>
                           </TableCell>
                           <TableCell>
@@ -283,14 +354,23 @@ export function SpaceIncidents({ organizationId }: { organizationId: string }) {
                                   </Button>
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent align="end">
-                                  <DropdownMenuLabel>{i.reference}</DropdownMenuLabel>
+                                  <DropdownMenuLabel>
+                                    {i.reference}
+                                  </DropdownMenuLabel>
                                   {suivants.map((target) => (
                                     <DropdownMenuItem
                                       key={target}
-                                      variant={target === "closed" ? "destructive" : "default"}
-                                      onSelect={() => setAction({ incident: i, target })}
+                                      variant={
+                                        target === "closed"
+                                          ? "destructive"
+                                          : "default"
+                                      }
+                                      onSelect={() =>
+                                        setAction({ incident: i, target })
+                                      }
                                     >
-                                      {i.status === "resolved" && target === "in_progress"
+                                      {i.status === "resolved" &&
+                                      target === "in_progress"
                                         ? "Rouvrir"
                                         : incidentStatusMeta[target].action}
                                     </DropdownMenuItem>
@@ -312,7 +392,10 @@ export function SpaceIncidents({ organizationId }: { organizationId: string }) {
                         total: meta.total,
                         perPage: meta.perPage,
                         currentPage: meta.page,
-                        lastPage: Math.max(1, Math.ceil(meta.total / meta.perPage)),
+                        lastPage: Math.max(
+                          1,
+                          Math.ceil(meta.total / meta.perPage),
+                        ),
                       }
                     : undefined
                 }
@@ -329,7 +412,11 @@ export function SpaceIncidents({ organizationId }: { organizationId: string }) {
         </CardContent>
       </Card>
 
-      <IncidentFormDialog organizationId={organizationId} open={createOpen} onOpenChange={setCreateOpen} />
+      <IncidentFormDialog
+        organizationId={organizationId}
+        open={createOpen}
+        onOpenChange={setCreateOpen}
+      />
       <IncidentStatusDialog
         incident={action?.incident ?? null}
         target={action?.target ?? null}
