@@ -3,6 +3,20 @@
  *
  * GET /admin/organizations/:id/space : identité + compteurs des rubriques.
  */
+export type ClientFeatureKey =
+  | "dashboard"
+  | "horaires"
+  | "zones"
+  | "vitesse"
+  | "regles"
+  | "conducteurs"
+  | "rapports"
+  | "incidents";
+
+export interface ClientFeatureAccess {
+  featureKeys: ClientFeatureKey[];
+}
+
 export interface ClientSpaceCounts {
   /** Souscriptions au statut « active ». */
   activeSubscriptions: number;

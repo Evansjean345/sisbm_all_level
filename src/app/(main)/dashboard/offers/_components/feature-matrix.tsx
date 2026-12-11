@@ -1,95 +1,97 @@
 "use client";
 
-import { Fragment } from "react";
+import { Check, Minus } from "lucide-react";
 
-import { toast } from "sonner";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import type { Offer } from "@/types/offer";
 
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useUpdateOffer } from "@/hooks/api/use-offers";
-import { getErrorMessage } from "@/lib/axios";
-import type { Feature, Offer, SubFeature } from "@/types/offer";
+import { SPACE_TABS } from "../../space_clients/_components/space-tabs";
+import { clientFeatureKeys } from "./offer-utils";
 
 /**
- * Matrice fonctionnalités × offres : chaque case ajoute ou retire une
- * sous-fonctionnalité d'une offre (`PATCH /admin/offers/:id { featureKeys }`).
- * Fonctionnalités et sous-fonctionnalités viennent du catalogue de l'API.
+ * Vue comparative en lecture seule des fonctionnalités incluses par offre.
+ * Les changements se font dans le formulaire de modification de l'offre.
  */
-export function FeatureMatrix({ offers, catalogue }: { offers: Offer[]; catalogue: Feature[] }) {
-  const update = useUpdateOffer();
-
-  function toggle(offer: Offer, feature: SubFeature, checked: boolean) {
-    const keys = new Set(offer.featureKeys);
-    if (checked) keys.add(feature.key);
-    else keys.delete(feature.key);
-    update.mutate(
-      { id: offer.id, payload: { featureKeys: [...keys] } },
-      {
-        onSuccess: () =>
-          toast.success(checked ? "Fonctionnalité ajoutée" : "Fonctionnalité retirée", {
-            description: `${feature.label} — ${offer.name}`,
-          }),
-        onError: (error) => toast.error("Modification impossible", { description: getErrorMessage(error) }),
-      },
-    );
-  }
-
+export function FeatureMatrix({ offers }: { offers: Offer[] }) {
   return (
     <Card>
       <CardHeader>
         <CardTitle>Matrice des fonctionnalités</CardTitle>
         <CardDescription>
-          Droits commerciaux par offre, rangés par module. Chaque fonctionnalité ouvre une page du tableau de bord Admin
-          aux organisations qui détiennent l'offre.
+          Vue comparative en lecture seule. Pour changer les fonctionnalités,
+          modifiez l’offre concernée ; la matrice reflète les changements après
+          leur enregistrement.
         </CardDescription>
       </CardHeader>
-      <CardContent className="px-0">
+      <CardContent className="space-y-3 px-0">
+        <div className="flex flex-wrap gap-x-4 gap-y-2 px-4 text-muted-foreground text-xs">
+          <span className="inline-flex items-center gap-1.5">
+            <Check
+              aria-hidden="true"
+              className="size-4 text-emerald-600 dark:text-emerald-400"
+            />
+            Incluse
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <Minus aria-hidden="true" className="size-4" />
+            Non incluse
+          </span>
+        </div>
         <div className="overflow-x-auto">
           <Table className="**:data-[slot='table-cell']:px-4 **:data-[slot='table-head']:px-4">
             <TableHeader>
               <TableRow>
                 <TableHead className="min-w-64">Fonctionnalité</TableHead>
                 {offers.map((offer) => (
-                  <TableHead key={offer.id} className="text-center">
+                  <TableHead key={offer.id} className="min-w-36 text-center">
                     {offer.name}
                   </TableHead>
                 ))}
               </TableRow>
             </TableHeader>
             <TableBody>
-              {catalogue.map(({ id, name, subFeatures }) => (
-                <Fragment key={id}>
-                  <TableRow className="bg-muted/40 hover:bg-muted/40">
-                    <TableCell
-                      colSpan={offers.length + 1}
-                      className="py-1.5 font-medium text-muted-foreground text-xs uppercase tracking-wide"
-                    >
-                      {name}
-                    </TableCell>
-                  </TableRow>
-                  {subFeatures.map((feature) => (
-                    <TableRow key={feature.key}>
-                      <TableCell>
-                        <span className="flex flex-col">
-                          <span>{feature.label}</span>
-                          <span className="font-mono text-muted-foreground text-xs">{feature.path}</span>
+              {SPACE_TABS.map((tab) => (
+                <TableRow key={tab.featureKey}>
+                  <TableCell className="font-medium">{tab.label}</TableCell>
+                  {offers.map((offer) => {
+                    const included = clientFeatureKeys(offer).includes(
+                      tab.featureKey,
+                    );
+                    return (
+                      <TableCell key={offer.id} className="text-center">
+                        <span
+                          className={`mx-auto inline-flex size-8 items-center justify-center rounded-full ${
+                            included
+                              ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                              : "text-muted-foreground/50"
+                          }`}
+                          role="img"
+                          aria-label={`${tab.label} : ${included ? "incluse" : "non incluse"} dans l'offre ${offer.name}`}
+                        >
+                          {included ? (
+                            <Check aria-hidden="true" className="size-4" />
+                          ) : (
+                            <Minus aria-hidden="true" className="size-4" />
+                          )}
                         </span>
                       </TableCell>
-                      {offers.map((offer) => (
-                        <TableCell key={offer.id} className="text-center">
-                          <Checkbox
-                            className="align-middle"
-                            checked={offer.featureKeys.includes(feature.key)}
-                            disabled={update.isPending}
-                            onCheckedChange={(c) => toggle(offer, feature, c === true)}
-                            aria-label={`${feature.label} dans l'offre ${offer.name}`}
-                          />
-                        </TableCell>
-                      ))}
-                    </TableRow>
-                  ))}
-                </Fragment>
+                    );
+                  })}
+                </TableRow>
               ))}
             </TableBody>
           </Table>

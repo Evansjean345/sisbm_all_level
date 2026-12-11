@@ -27,10 +27,17 @@ import {
   FieldSet,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
-import { useCreateOffer, useOfferFeatures, useUpdateOffer } from "@/hooks/api/use-offers";
+import { useCreateOffer, useUpdateOffer } from "@/hooks/api/use-offers";
 import { getErrorMessage } from "@/lib/axios";
 import {
   type CreateOfferPayload,
@@ -46,7 +53,8 @@ import {
   type UpdateOfferPayload,
 } from "@/types/offer";
 
-import { countSubFeatures } from "./offer-utils";
+import { SPACE_TABS } from "../../space_clients/_components/space-tabs";
+import { clientFeatureKeys } from "./offer-utils";
 
 const schema = z
   .object({
@@ -54,13 +62,21 @@ const schema = z
       .string()
       .trim()
       .transform((v) => v.toUpperCase())
-      .refine((v) => OFFER_CODE_PATTERN.test(v), { message: "2 à 40 caractères : lettres, chiffres, - et _." }),
-    name: z.string().trim().min(2, { message: "2 caractères minimum." }).max(120),
+      .refine((v) => OFFER_CODE_PATTERN.test(v), {
+        message: "2 à 40 caractères : lettres, chiffres, - et _.",
+      }),
+    name: z
+      .string()
+      .trim()
+      .min(2, { message: "2 caractères minimum." })
+      .max(120),
     description: z.string().trim().max(2000),
     price: z
       .string()
       .trim()
-      .refine((v) => /^\d+([.,]\d{1,2})?$/.test(v), { message: "Montant positif, 2 décimales au plus." }),
+      .refine((v) => /^\d+([.,]\d{1,2})?$/.test(v), {
+        message: "Montant positif, 2 décimales au plus.",
+      }),
     periodicity: z.enum(OFFER_PERIODICITIES),
     status: z.enum(OFFER_STATUSES),
     launchedOn: z.string(),
@@ -69,17 +85,29 @@ const schema = z
     maxVehicles: z
       .string()
       .trim()
-      .refine((v) => v === "" || (/^\d+$/.test(v) && Number(v) >= 1), { message: "Entier ≥ 1, ou vide." }),
+      .refine((v) => v === "" || (/^\d+$/.test(v) && Number(v) >= 1), {
+        message: "Entier ≥ 1, ou vide.",
+      }),
     gpsHistoryDays: z
       .string()
       .trim()
-      .refine((v) => /^\d+$/.test(v) && Number(v) >= GPS_HISTORY_DAYS.min && Number(v) <= GPS_HISTORY_DAYS.max, {
-        message: "Entre 1 et 3 650 jours.",
-      }),
+      .refine(
+        (v) =>
+          /^\d+$/.test(v) &&
+          Number(v) >= GPS_HISTORY_DAYS.min &&
+          Number(v) <= GPS_HISTORY_DAYS.max,
+        {
+          message: "Entre 1 et 3 650 jours.",
+        },
+      ),
   })
   .superRefine((v, ctx) => {
     if (v.status === "active" && !v.launchedOn) {
-      ctx.addIssue({ code: "custom", path: ["launchedOn"], message: "Obligatoire pour une offre commercialisée." });
+      ctx.addIssue({
+        code: "custom",
+        path: ["launchedOn"],
+        message: "Obligatoire pour une offre commercialisée.",
+      });
     }
   });
 
@@ -95,7 +123,7 @@ function toDefaults(offer?: Offer, activate = false): FormInput {
     periodicity: offer?.periodicity ?? "monthly",
     status: activate ? "active" : (offer?.status ?? "inactive"),
     launchedOn: offer?.launchedOn?.slice(0, 10) ?? "",
-    featureKeys: offer?.featureKeys ?? [],
+    featureKeys: offer ? clientFeatureKeys(offer) : [],
     maxVehicles: offer?.maxVehicles ? String(offer.maxVehicles) : "",
     gpsHistoryDays: String(offer?.gpsHistoryDays ?? GPS_HISTORY_DAYS.default),
   };
@@ -121,9 +149,11 @@ export function OfferFormDialog({
 }) {
   const create = useCreateOffer();
   const update = useUpdateOffer();
-  const features = useOfferFeatures();
   const pending = create.isPending || update.isPending;
-  const form = useForm<FormInput, unknown, Values>({ resolver: zodResolver(schema), defaultValues: toDefaults(offer) });
+  const form = useForm<FormInput, unknown, Values>({
+    resolver: zodResolver(schema),
+    defaultValues: toDefaults(offer),
+  });
   const status = form.watch("status");
 
   useEffect(() => {
@@ -137,17 +167,22 @@ export function OfferFormDialog({
       price: Number(values.price.replace(",", ".")),
       periodicity: values.periodicity,
       status: values.status,
-      maxVehicles: values.maxVehicles === "" ? null : Number(values.maxVehicles),
+      maxVehicles:
+        values.maxVehicles === "" ? null : Number(values.maxVehicles),
       gpsHistoryDays: Number(values.gpsHistoryDays),
       featureKeys: values.featureKeys,
     };
     const handlers = {
       onSuccess: () => {
-        toast.success(offer ? "Offre mise à jour" : "Offre créée", { description: values.name });
+        toast.success(offer ? "Offre mise à jour" : "Offre créée", {
+          description: values.name,
+        });
         onOpenChange(false);
       },
       onError: (error: unknown) =>
-        toast.error(offer ? "Mise à jour impossible" : "Création impossible", { description: getErrorMessage(error) }),
+        toast.error(offer ? "Mise à jour impossible" : "Création impossible", {
+          description: getErrorMessage(error),
+        }),
     };
     if (offer) {
       const payload: UpdateOfferPayload = {
@@ -166,16 +201,17 @@ export function OfferFormDialog({
     }
   }
 
-  const catalogue = features.data ?? [];
-
   return (
     <Dialog open={open} onOpenChange={(next) => !pending && onOpenChange(next)}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl">
         <DialogHeader>
-          <DialogTitle>{offer ? `Modifier l'offre ${offer.name}` : "Nouvelle offre"}</DialogTitle>
+          <DialogTitle>
+            {offer ? `Modifier l'offre ${offer.name}` : "Nouvelle offre"}
+          </DialogTitle>
           <DialogDescription>
-            Les sous-fonctionnalités cochées définissent les pages du tableau de bord du distributeur ouvertes aux
-            organisations qui souscrivent l'offre.
+            Les sous-fonctionnalités cochées définissent les pages du tableau de
+            bord du distributeur ouvertes aux organisations qui souscrivent
+            l'offre.
           </DialogDescription>
         </DialogHeader>
 
@@ -195,7 +231,9 @@ export function OfferFormDialog({
                       className="uppercase"
                       aria-invalid={fieldState.invalid}
                     />
-                    {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                    {fieldState.invalid && (
+                      <FieldError errors={[fieldState.error]} />
+                    )}
                   </Field>
                 )}
               />
@@ -203,10 +241,20 @@ export function OfferFormDialog({
                 control={form.control}
                 name="name"
                 render={({ field, fieldState }) => (
-                  <Field className="gap-1.5 sm:col-span-2" data-invalid={fieldState.invalid}>
+                  <Field
+                    className="gap-1.5 sm:col-span-2"
+                    data-invalid={fieldState.invalid}
+                  >
                     <FieldLabel htmlFor="offer-name">Nom</FieldLabel>
-                    <Input {...field} id="offer-name" placeholder="Gold" aria-invalid={fieldState.invalid} />
-                    {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                    <Input
+                      {...field}
+                      id="offer-name"
+                      placeholder="Gold"
+                      aria-invalid={fieldState.invalid}
+                    />
+                    {fieldState.invalid && (
+                      <FieldError errors={[fieldState.error]} />
+                    )}
                   </Field>
                 )}
               />
@@ -217,7 +265,9 @@ export function OfferFormDialog({
               name="description"
               render={({ field }) => (
                 <Field className="gap-1.5">
-                  <FieldLabel htmlFor="offer-description">Description</FieldLabel>
+                  <FieldLabel htmlFor="offer-description">
+                    Description
+                  </FieldLabel>
                   <Textarea {...field} id="offer-description" rows={2} />
                 </Field>
               )}
@@ -237,8 +287,12 @@ export function OfferFormDialog({
                       placeholder="15000"
                       aria-invalid={fieldState.invalid}
                     />
-                    <FieldDescription>Par véhicule et par période.</FieldDescription>
-                    {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                    <FieldDescription>
+                      Par véhicule et par période.
+                    </FieldDescription>
+                    {fieldState.invalid && (
+                      <FieldError errors={[fieldState.error]} />
+                    )}
                   </Field>
                 )}
               />
@@ -247,8 +301,15 @@ export function OfferFormDialog({
                 name="periodicity"
                 render={({ field }) => (
                   <Field className="gap-1.5">
-                    <FieldLabel htmlFor="offer-periodicity">Périodicité</FieldLabel>
-                    <Select value={field.value} onValueChange={(v) => field.onChange(v as OfferPeriodicity)}>
+                    <FieldLabel htmlFor="offer-periodicity">
+                      Périodicité
+                    </FieldLabel>
+                    <Select
+                      value={field.value}
+                      onValueChange={(v) =>
+                        field.onChange(v as OfferPeriodicity)
+                      }
+                    >
                       <SelectTrigger id="offer-periodicity" className="w-full">
                         <SelectValue />
                       </SelectTrigger>
@@ -299,8 +360,15 @@ export function OfferFormDialog({
                 name="launchedOn"
                 render={({ field, fieldState }) => (
                   <Field className="gap-1.5" data-invalid={fieldState.invalid}>
-                    <FieldLabel htmlFor="offer-launch">Commercialisation</FieldLabel>
-                    <Input {...field} id="offer-launch" type="date" aria-invalid={fieldState.invalid} />
+                    <FieldLabel htmlFor="offer-launch">
+                      Commercialisation
+                    </FieldLabel>
+                    <Input
+                      {...field}
+                      id="offer-launch"
+                      type="date"
+                      aria-invalid={fieldState.invalid}
+                    />
                     {fieldState.invalid ? (
                       <FieldError errors={[fieldState.error]} />
                     ) : status === "active" ? (
@@ -318,8 +386,13 @@ export function OfferFormDialog({
                   control={form.control}
                   name="maxVehicles"
                   render={({ field, fieldState }) => (
-                    <Field className="gap-1.5" data-invalid={fieldState.invalid}>
-                      <FieldLabel htmlFor="offer-maxVehicles">Véhicules max.</FieldLabel>
+                    <Field
+                      className="gap-1.5"
+                      data-invalid={fieldState.invalid}
+                    >
+                      <FieldLabel htmlFor="offer-maxVehicles">
+                        Véhicules max.
+                      </FieldLabel>
                       <Input
                         {...field}
                         id="offer-maxVehicles"
@@ -330,7 +403,9 @@ export function OfferFormDialog({
                       {fieldState.invalid ? (
                         <FieldError errors={[fieldState.error]} />
                       ) : (
-                        <FieldDescription>Laisser vide pour « illimité ».</FieldDescription>
+                        <FieldDescription>
+                          Laisser vide pour « illimité ».
+                        </FieldDescription>
                       )}
                     </Field>
                   )}
@@ -339,8 +414,13 @@ export function OfferFormDialog({
                   control={form.control}
                   name="gpsHistoryDays"
                   render={({ field, fieldState }) => (
-                    <Field className="gap-1.5" data-invalid={fieldState.invalid}>
-                      <FieldLabel htmlFor="offer-gpsHistoryDays">Historique GPS (jours)</FieldLabel>
+                    <Field
+                      className="gap-1.5"
+                      data-invalid={fieldState.invalid}
+                    >
+                      <FieldLabel htmlFor="offer-gpsHistoryDays">
+                        Historique GPS (jours)
+                      </FieldLabel>
                       <Input
                         {...field}
                         id="offer-gpsHistoryDays"
@@ -351,7 +431,9 @@ export function OfferFormDialog({
                       {fieldState.invalid ? (
                         <FieldError errors={[fieldState.error]} />
                       ) : (
-                        <FieldDescription>Profondeur des trajets consultables.</FieldDescription>
+                        <FieldDescription>
+                          Profondeur des trajets consultables.
+                        </FieldDescription>
                       )}
                     </Field>
                   )}
@@ -373,35 +455,42 @@ export function OfferFormDialog({
                 return (
                   <FieldSet>
                     <FieldLegend variant="label">
-                      Fonctionnalités incluses ({selected.size}/{countSubFeatures(catalogue)})
+                      Fonctionnalités incluses ({selected.size}/
+                      {SPACE_TABS.length})
                     </FieldLegend>
-                    {features.isPending ? (
-                      <p className="text-muted-foreground text-sm">Chargement du catalogue…</p>
-                    ) : features.isError ? (
-                      <p className="text-destructive text-sm">{getErrorMessage(features.error)}</p>
-                    ) : (
-                      <div className="grid gap-x-6 gap-y-4 rounded-lg border p-4 sm:grid-cols-2">
-                        {catalogue.map(({ id, name, subFeatures }) => (
-                          <div key={id} className="flex flex-col gap-2">
-                            <span className="font-medium text-muted-foreground text-xs uppercase tracking-wide">
-                              {name}
-                            </span>
-                            {subFeatures.map((feature) => (
-                              <Field key={feature.key} orientation="horizontal" className="items-start gap-2">
-                                <Checkbox
-                                  id={`feature-${feature.key}`}
-                                  checked={selected.has(feature.key)}
-                                  onCheckedChange={(c) => toggle(feature.key, c === true)}
-                                />
-                                <FieldLabel htmlFor={`feature-${feature.key}`} className="font-normal">
-                                  {feature.label}
-                                </FieldLabel>
-                              </Field>
-                            ))}
-                          </div>
-                        ))}
-                      </div>
-                    )}
+                    {offer?.featureKeys.some(
+                      (key) =>
+                        !SPACE_TABS.some((tab) => tab.featureKey === key),
+                    ) ? (
+                      <p className="text-muted-foreground text-xs">
+                        Les anciennes fonctionnalités hors des rubriques de
+                        l’espace client ne seront pas conservées à
+                        l’enregistrement.
+                      </p>
+                    ) : null}
+                    <div className="grid gap-x-6 gap-y-3 rounded-lg border p-4 sm:grid-cols-2">
+                      {SPACE_TABS.map((tab) => (
+                        <Field
+                          key={tab.featureKey}
+                          orientation="horizontal"
+                          className="items-start gap-2"
+                        >
+                          <Checkbox
+                            id={`feature-${tab.featureKey}`}
+                            checked={selected.has(tab.featureKey)}
+                            onCheckedChange={(c) =>
+                              toggle(tab.featureKey, c === true)
+                            }
+                          />
+                          <FieldLabel
+                            htmlFor={`feature-${tab.featureKey}`}
+                            className="font-normal"
+                          >
+                            {tab.label}
+                          </FieldLabel>
+                        </Field>
+                      ))}
+                    </div>
                   </FieldSet>
                 );
               }}
@@ -410,7 +499,11 @@ export function OfferFormDialog({
         </form>
 
         <DialogFooter>
-          <Button variant="outline" disabled={pending} onClick={() => onOpenChange(false)}>
+          <Button
+            variant="outline"
+            disabled={pending}
+            onClick={() => onOpenChange(false)}
+          >
             Annuler
           </Button>
           <Button type="submit" form="offer-form" disabled={pending}>

@@ -8,12 +8,11 @@ import { PageHeader } from "@/components/page-header";
 import { EmptyState, ErrorState, LoadingRows } from "@/components/query-state";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { useOfferFeatures, useOffers } from "@/hooks/api/use-offers";
-
+import { useOffers } from "@/hooks/api/use-offers";
 import { FeatureMatrix } from "./feature-matrix";
 import { OfferCard } from "./offer-card";
 import { OfferFormDialog } from "./offer-form-dialog";
-import { countSubFeatures } from "./offer-utils";
+import { SPACE_TABS } from "../../space_clients/_components/space-tabs";
 
 /**
  * Catalogue des offres : cartes (tarif, souscriptions, véhicules, statut) puis
@@ -23,13 +22,10 @@ import { countSubFeatures } from "./offer-utils";
 export function Offers() {
   const [createOpen, setCreateOpen] = useState(false);
   const offers = useOffers({ perPage: 100 });
-  const features = useOfferFeatures();
 
   const rows = offers.data?.data ?? [];
-  const catalogue = features.data ?? [];
-  const featureCount = countSubFeatures(catalogue);
-  const pending = offers.isPending || features.isPending;
-  const error = offers.isError ? offers : features.isError ? features : null;
+  const pending = offers.isPending;
+  const error = offers.isError ? offers : null;
 
   return (
     <div className="flex flex-col gap-4">
@@ -42,11 +38,13 @@ export function Offers() {
               variant="outline"
               onClick={() => {
                 void offers.refetch();
-                void features.refetch();
               }}
               disabled={offers.isFetching}
             >
-              <RefreshCw data-icon="inline-start" className={offers.isFetching ? "animate-spin" : undefined} />
+              <RefreshCw
+                data-icon="inline-start"
+                className={offers.isFetching ? "animate-spin" : undefined}
+              />
               Actualiser
             </Button>
             <Button onClick={() => setCreateOpen(true)}>
@@ -81,10 +79,14 @@ export function Offers() {
         <>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {rows.map((offer) => (
-              <OfferCard key={offer.id} offer={offer} featureCount={featureCount} />
+              <OfferCard
+                key={offer.id}
+                offer={offer}
+                featureCount={SPACE_TABS.length}
+              />
             ))}
           </div>
-          <FeatureMatrix offers={rows} catalogue={catalogue} />
+          <FeatureMatrix offers={rows} />
         </>
       )}
 

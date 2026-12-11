@@ -10,12 +10,14 @@ import {
   Workflow,
 } from "lucide-react";
 
-import type { ClientSpaceCounts } from "@/types/client-space";
+import type { ClientFeatureKey, ClientSpaceCounts } from "@/types/client-space";
 
 /** Une rubrique de l'espace client = un segment d'URL sous /dashboard/space_clients/[id]. */
 export interface SpaceTab {
   /** Segment d'URL ("" : tableau de bord). */
   segment: string;
+  /** Clé stable utilisée par les offres et les droits d'accès. */
+  featureKey: ClientFeatureKey;
   label: string;
   icon: LucideIcon;
   /** Compteur affiché en pastille (résumé de l'espace). */
@@ -25,15 +27,59 @@ export interface SpaceTab {
 }
 
 export const SPACE_TABS: readonly SpaceTab[] = [
-  { segment: "", label: "Tableau de bord", icon: LayoutGrid },
-  { segment: "horaires", label: "Gestion des horaires", icon: CalendarClock },
-  { segment: "zones", label: "Zones géographiques", icon: MapPinned },
-  { segment: "vitesse", label: "Contrôle de vitesse", icon: Gauge },
+  {
+    segment: "",
+    featureKey: "dashboard",
+    label: "Tableau de bord",
+    icon: LayoutGrid,
+  },
+  {
+    segment: "horaires",
+    featureKey: "horaires",
+    label: "Gestion des horaires",
+    icon: CalendarClock,
+  },
+  {
+    segment: "zones",
+    featureKey: "zones",
+    label: "Zones géographiques",
+    icon: MapPinned,
+  },
+  {
+    segment: "vitesse",
+    featureKey: "vitesse",
+    label: "Contrôle de vitesse",
+    icon: Gauge,
+  },
   // Pastille : coupures moteur demandées par une règle et en attente de l'arrêt du véhicule.
-  { segment: "regles", label: "Moteur de règles", icon: Workflow, count: (c) => c.waitingRuleCuts, alert: true },
-  { segment: "conducteurs", label: "Conducteurs", icon: Contact },
-  { segment: "rapports", label: "Rapports", icon: FileText },
-  { segment: "incidents", label: "Incidents", icon: TriangleAlert, count: (c) => c.openIncidents, alert: true },
+  {
+    segment: "regles",
+    featureKey: "regles",
+    label: "Moteur de règles",
+    icon: Workflow,
+    count: (c) => c.waitingRuleCuts,
+    alert: true,
+  },
+  {
+    segment: "conducteurs",
+    featureKey: "conducteurs",
+    label: "Conducteurs",
+    icon: Contact,
+  },
+  {
+    segment: "rapports",
+    featureKey: "rapports",
+    label: "Rapports",
+    icon: FileText,
+  },
+  {
+    segment: "incidents",
+    featureKey: "incidents",
+    label: "Déclaration de constat",
+    icon: TriangleAlert,
+    count: (c) => c.openIncidents,
+    alert: true,
+  },
 ];
 
 export const spaceHref = (organizationId: string, segment = "") =>

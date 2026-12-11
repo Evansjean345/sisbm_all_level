@@ -4,7 +4,14 @@ import { useState } from "react";
 
 import Link from "next/link";
 
-import { Archive, FileSignature, MoreVertical, Pencil, Rocket, Trash2 } from "lucide-react";
+import {
+  Archive,
+  FileSignature,
+  MoreVertical,
+  Pencil,
+  Rocket,
+  Trash2,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -34,7 +41,9 @@ export function OfferRowActions({ offer }: { offer: Offer }) {
   function setStatus(status: OfferStatus, message: string) {
     // Commercialiser sans date : le formulaire la demande.
     if (status === "active" && !offer.launchedOn) {
-      toast.info("Date de commercialisation requise", { description: "Renseignez-la pour commercialiser l'offre." });
+      toast.info("Date de commercialisation requise", {
+        description: "Renseignez-la pour commercialiser l'offre.",
+      });
       setDialog("activate");
       return;
     }
@@ -42,7 +51,10 @@ export function OfferRowActions({ offer }: { offer: Offer }) {
       { id: offer.id, payload: { status } },
       {
         onSuccess: () => toast.success(message, { description: offer.name }),
-        onError: (error) => toast.error("Changement impossible", { description: getErrorMessage(error) }),
+        onError: (error) =>
+          toast.error("Changement impossible", {
+            description: getErrorMessage(error),
+          }),
       },
     );
   }
@@ -51,7 +63,11 @@ export function OfferRowActions({ offer }: { offer: Offer }) {
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon-sm" aria-label={`Actions pour l'offre ${offer.name}`}>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={`Actions pour l'offre ${offer.name}`}
+          >
             <MoreVertical />
           </Button>
         </DropdownMenuTrigger>
@@ -62,28 +78,42 @@ export function OfferRowActions({ offer }: { offer: Offer }) {
               Modifier
             </DropdownMenuItem>
             {offer.status === "active" ? (
-              <DropdownMenuItem onClick={() => setStatus("inactive", "Offre retirée du catalogue")}>
+              <DropdownMenuItem
+                onClick={() =>
+                  setStatus("inactive", "Offre retirée du catalogue")
+                }
+              >
                 <Archive />
                 Retirer du catalogue
               </DropdownMenuItem>
             ) : (
-              <DropdownMenuItem onClick={() => setStatus("active", "Offre commercialisée")}>
+              <DropdownMenuItem
+                onClick={() => setStatus("active", "Offre commercialisée")}
+              >
                 <Rocket />
                 Commercialiser
               </DropdownMenuItem>
             )}
             <DropdownMenuItem asChild>
-              <Link href={`/dashboard/subscriptions?offerId=${offer.id}`} prefetch={false}>
+              <Link
+                href={`/dashboard/subscriptions?offerId=${offer.id}`}
+                prefetch={false}
+              >
                 <FileSignature />
                 Voir les souscriptions
                 {offer.stats.subscriptions ? (
-                  <span className="ml-auto text-muted-foreground text-xs">{offer.stats.subscriptions}</span>
+                  <span className="ml-auto text-muted-foreground text-xs">
+                    {offer.stats.subscriptions}
+                  </span>
                 ) : null}
               </Link>
             </DropdownMenuItem>
           </DropdownMenuGroup>
           <DropdownMenuSeparator />
-          <DropdownMenuItem variant="destructive" onClick={() => setDialog("delete")}>
+          <DropdownMenuItem
+            variant="destructive"
+            onClick={() => setDialog("delete")}
+          >
             <Trash2 />
             Supprimer
           </DropdownMenuItem>
@@ -115,7 +145,9 @@ export function OfferRowActions({ offer }: { offer: Offer }) {
               setDialog(null);
             },
             onError: (error) => {
-              toast.error("Suppression impossible", { description: getErrorMessage(error) });
+              toast.error("Suppression impossible", {
+                description: getErrorMessage(error),
+              });
               setDialog(null);
             },
           })
