@@ -33,13 +33,15 @@ import {
   type FleetCategory,
   fleetState,
 } from "@/features/fleet/fleet-state";
+import { LiveTrailToggles } from "@/features/fleet/live-trail-toggles";
 import type { Basemap, FleetMapProps } from "@/features/fleet/map";
+import { useLiveTrail } from "@/hooks/use-live-trail";
 import { formatRelative } from "@/lib/format";
 import { VEHICLE_TYPES, type VehicleDetail, type VehicleType } from "@/types/vehicle";
 
 export type TypeFilter = VehicleType | "all";
 
-interface FleetMapCardProps extends Omit<FleetMapProps, "basemap" | "onMapReady" | "className"> {
+interface FleetMapCardProps extends Omit<FleetMapProps, "basemap" | "onMapReady" | "className" | "liveTrail"> {
   /** Tous les véhicules (compteurs de légende, recherche) ; `vehicles` = véhicules filtrés affichés. */
   allVehicles: VehicleDetail[];
   title?: string;
@@ -202,6 +204,10 @@ export function FleetMapCard({
   const [map, setMap] = useState<LeafletMap | null>(null);
   const [basemap, setBasemap] = useState<Basemap>("plan");
   const [fullscreen, setFullscreen] = useState(false);
+  // Tracés du véhicule suivi : trajet (historique) et trace dynamique (30 s, temps réel).
+  const [showHistory, setShowHistory] = useState(true);
+  const [showLive, setShowLive] = useState(true);
+  const liveTrail = useLiveTrail(mapProps.selectedId, showLive);
 
   useEffect(() => {
     const onChange = () => setFullscreen(document.fullscreenElement === cardRef.current);
@@ -277,7 +283,13 @@ export function FleetMapCard({
 
       <CardContent className="min-h-0 flex-1 px-3">
         <div className="relative size-full min-h-[420px] overflow-hidden rounded-lg border">
-          <FleetMap {...mapProps} basemap={basemap} onMapReady={setMap} />
+          <FleetMap
+            {...mapProps}
+            track={showHistory ? mapProps.track : null}
+            liveTrail={liveTrail}
+            basemap={basemap}
+            onMapReady={setMap}
+          />
 
           {/* Haut gauche : recherche + fiche de localisation */}
           <div className="absolute top-3 left-3 z-10">
@@ -353,33 +365,44 @@ export function FleetMapCard({
             </div>
           </div>
 
-          {/* Bas droite : légende filtrable */}
-          {!compact ? (
-            <div className="absolute right-3 bottom-7 z-10 min-w-48 rounded-lg border bg-popover/95 p-2 text-popover-foreground shadow-md backdrop-blur">
-              <ul className="flex flex-col">
-                {FLEET_CATEGORIES.map((c) => {
-                  const hidden = hiddenCategories.has(c.value);
-                  return (
-                    <li key={c.value}>
-                      <button
-                        type="button"
-                        aria-pressed={!hidden}
-                        onClick={() => onToggleCategory(c.value)}
-                        className={cn(
-                          "flex w-full items-center gap-2.5 rounded-md px-2 py-1 text-left text-sm transition-opacity hover:bg-muted",
-                          hidden && "opacity-40",
-                        )}
-                      >
-                        <span className={cn("size-2.5 rounded-full", c.dot)} />
-                        <span className="flex-1">{c.label}</span>
-                        <span className="font-semibold tabular-nums">{counts[c.value]}</span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ) : null}
+          {/* Bas droite : tracés du véhicule suivi, puis légende filtrable */}
+          <div className="absolute right-3 bottom-7 z-10 flex min-w-48 flex-col items-stretch gap-2">
+            {selected ? (
+              <LiveTrailToggles
+                showHistory={showHistory}
+                onShowHistoryChange={setShowHistory}
+                showLive={showLive}
+                onShowLiveChange={setShowLive}
+                livePoints={liveTrail.length}
+              />
+            ) : null}
+            {!compact ? (
+              <div className="rounded-lg border bg-popover/95 p-2 text-popover-foreground shadow-md backdrop-blur">
+                <ul className="flex flex-col">
+                  {FLEET_CATEGORIES.map((c) => {
+                    const hidden = hiddenCategories.has(c.value);
+                    return (
+                      <li key={c.value}>
+                        <button
+                          type="button"
+                          aria-pressed={!hidden}
+                          onClick={() => onToggleCategory(c.value)}
+                          className={cn(
+                            "flex w-full items-center gap-2.5 rounded-md px-2 py-1 text-left text-sm transition-opacity hover:bg-muted",
+                            hidden && "opacity-40",
+                          )}
+                        >
+                          <span className={cn("size-2.5 rounded-full", c.dot)} />
+                          <span className="flex-1">{c.label}</span>
+                          <span className="font-semibold tabular-nums">{counts[c.value]}</span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ) : null}
+          </div>
         </div>
       </CardContent>
     </Card>

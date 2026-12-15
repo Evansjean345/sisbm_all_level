@@ -10,6 +10,7 @@ import "leaflet/dist/leaflet.css";
 import { FLEET_STATE_META, fleetState, hasPosition } from "@/features/fleet/fleet-state";
 import { endIcon, replayIcon, startIcon, stopIcon, vehicleIcon } from "@/features/fleet/vehicle-marker";
 import { formatDateTime, formatNumber, formatRelative, toNumber } from "@/lib/format";
+import { LIVE_TRAIL } from "@/lib/live-trail";
 import { formatDuration } from "@/lib/track";
 import type { SpeedBand, TrackPoint, TrackSegment, TrackStop } from "@/types/track";
 import type { VehicleDetail } from "@/types/vehicle";
@@ -52,6 +53,8 @@ export interface FleetMapProps {
   selectedId: string | null;
   onSelect?: (id: string) => void;
   track?: FleetMapTrack | null;
+  /** Trace dynamique du véhicule suivi : 30 dernières secondes, en mémoire seulement. */
+  liveTrail?: [number, number][];
   /** Point courant du rejeu (index dans track.points). */
   replayIndex?: number | null;
   /** Cap connu du véhicule sélectionné (dernier point de trajet). */
@@ -137,6 +140,7 @@ export default function FleetMap({
   selectedId,
   onSelect,
   track,
+  liveTrail,
   replayIndex = null,
   selectedHeading = null,
   rightInset = 0,
@@ -185,6 +189,21 @@ export default function FleetMap({
             lineCap="round"
           />
         ))}
+
+        {/* Trace dynamique (vert, 5 px) : au-dessus du trajet, actualisée à chaque position GPS. */}
+        {liveTrail && liveTrail.length > 1 ? (
+          <Polyline
+            positions={liveTrail}
+            pathOptions={{
+              color: LIVE_TRAIL.color,
+              weight: LIVE_TRAIL.weight,
+              opacity: LIVE_TRAIL.opacity,
+              lineCap: "round",
+              lineJoin: "round",
+            }}
+            interactive={false}
+          />
+        ) : null}
 
         {start ? (
           <Marker position={[start.lat, start.lng]} icon={startIcon()}>
