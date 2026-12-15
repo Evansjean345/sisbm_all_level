@@ -169,8 +169,8 @@ export const RULE_OPERATORS_BY_FIELD: Record<RuleField, readonly RuleOperator[]>
    * choisie dans « Contrôle de vitesse » : une condition par opérateur.
    */
   speed_policy: ["gt", "eq"],
-  /** Zone : égale ou différente de la zone sélectionnée (entrée comme sortie de zone). */
-  zone: ["eq", "neq"],
+  /** Zone : position du véhicule — à l'intérieur (entrée) / à l'extérieur (sortie) de la zone sélectionnée. */
+  zone: ["in", "outside"],
   time: ["in", "outside"],
   duration: ["gt", "lt", "eq", "neq"],
   schedule: ["eq", "neq"],
@@ -184,10 +184,10 @@ export const RULE_OPERATORS_BY_FIELD: Record<RuleField, readonly RuleOperator[]>
 /** Condition de chacune des 7 règles : champ comparé et opérateurs autorisés (API, `RULE_CONDITIONS`). */
 export const RULE_CONDITIONS: Record<RuleTrigger, { field: RuleField; operators: readonly RuleOperator[] }> = {
   overspeed: { field: "speed_policy", operators: ["gt", "eq"] },
-  /** Sortie de zone : zone égale ou différente de la zone sélectionnée. */
-  geofence_exit: { field: "zone", operators: ["eq", "neq"] },
-  /** Entrée de zone : zone égale ou différente de la zone sélectionnée. */
-  geofence_entry: { field: "zone", operators: ["eq", "neq"] },
+  /** Sortie de zone : le véhicule sort, il est « à l'extérieur de » la zone sélectionnée. */
+  geofence_exit: { field: "zone", operators: ["outside"] },
+  /** Entrée de zone : le véhicule entre, il est « à l'intérieur de » la zone sélectionnée. */
+  geofence_entry: { field: "zone", operators: ["in"] },
   site_entry: { field: "site", operators: ["eq"] },
   site_exit: { field: "site", operators: ["eq"] },
   schedule_violation: { field: "schedule", operators: ["eq", "neq"] },
@@ -197,7 +197,7 @@ export const RULE_CONDITIONS: Record<RuleTrigger, { field: RuleField; operators:
 export const DEFAULT_RULE_OPERATOR_BY_FIELD: Record<RuleField, RuleOperator> = {
   speed: "gt",
   speed_policy: "gt",
-  zone: "eq",
+  zone: "in",
   time: "outside",
   duration: "gt",
   schedule: "eq",
