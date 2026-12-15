@@ -224,15 +224,8 @@ const FEMININE_OPERATOR_LABELS: Partial<Record<RuleOperator, string>> = {
   neq: "différente de",
 };
 
-/** Zones : position du véhicule par rapport à la zone choisie. */
-const ZONE_OPERATOR_LABELS: Partial<Record<RuleOperator, string>> = {
-  in: "à l'intérieur de",
-  outside: "à l'extérieur de",
-};
-
 /** Opérateur en toutes lettres, accordé au critère : « Vitesse de conduite supérieure à ». */
 function operatorLabel(field: RuleField, operator: RuleOperator): string {
-  if (field === "zone" && ZONE_OPERATOR_LABELS[operator]) return ZONE_OPERATOR_LABELS[operator];
   return (FEMININE_FIELDS.has(field) ? FEMININE_OPERATOR_LABELS[operator] : undefined) ?? OPERATOR_LABELS[operator];
 }
 
@@ -337,8 +330,8 @@ function RuleConditionValue({
         options.map((option) => [option.value, option.label]),
       );
       const zoneHint =
-        operator === "outside"
-          ? "La règle se déclenche quand le véhicule sort d'une des zones sélectionnées : il est alors à l'extérieur."
+        operator === "neq"
+          ? "La règle se déclenche si le véhicule sort d'une zone autre que celles sélectionnées."
           : "La règle se déclenche si le véhicule sort d'au moins une des zones sélectionnées.";
       const labels = selectedValues.map(
         (selected, index) =>
@@ -876,8 +869,8 @@ function normalizeRuleConditionOperator(
 
 /**
  * Opérateur affiché dans la ligne de condition, toujours sous forme de liste
- * (vitesse de conduite : « supérieure à » / « égale à » ; zone : « à
- * l'intérieur de » pour une entrée, « à l'extérieur de » pour une sortie ;
+ * (vitesse de conduite : « supérieure à » / « égale à » ; zone : « égale à »
+ * / « différente de » la zone sélectionnée, en entrée comme en sortie ;
  * site : toujours « égal à »).
  */
 function showsRuleConditionOperator(field: RuleField, trigger: EventType): boolean {
@@ -1015,7 +1008,7 @@ function ruleConditionText(
         ? ` · Flotte : ${condition.target.label ?? "Flotte"}`
         : "";
   if (condition.field === "zone") {
-    // « véhicule à l'intérieur de Port », « véhicule à l'extérieur de Port ou Dépôt ».
+    // « zone égale à Port », « zone différente de Port ou Dépôt ».
     const position = zonePositionText(condition.operator);
     const zones = zoneLabels?.length ? zoneLabels.join(" ou ") : condition.valueLabel || "(à choisir)";
     return `${lowercaseField ? position : position.charAt(0).toUpperCase() + position.slice(1)} ${zones}${target}`;
@@ -1038,11 +1031,9 @@ function ruleConditionText(
   return `${lowercaseField ? fieldLabel.toLowerCase() : fieldLabel} ${operatorLabel(condition.field, condition.operator)} ${value}${target}`;
 }
 
-/** « véhicule à l'extérieur de » (règles d'avant la migration 051 : « zones autres que »). */
+/** « zone égale à » / « zone différente de » la zone sélectionnée. */
 function zonePositionText(operator: RuleOperator): string {
-  if (operator === "in" || operator === "outside") return `véhicule ${operatorLabel("zone", operator)}`;
-  if (operator === "neq") return "zones autres que";
-  return "zones :";
+  return `zone ${operatorLabel("zone", operator === "neq" ? "neq" : "eq")}`;
 }
 
 /** Phrase lisible d'une règle : « Quand Excès de vitesse et Vitesse supérieur à 110 → … ». */
