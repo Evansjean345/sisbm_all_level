@@ -352,7 +352,7 @@ function RuleConditionValue({
           ? "Chargement des zones…"
           : options.length === 0
             ? (source?.emptyMessage ??
-              "Aucune zone active configurée pour une sortie.")
+              "Aucune zone active : créez-en une dans Zones géographiques.")
             : null;
 
       return (
@@ -1038,7 +1038,7 @@ function ruleConditionText(
   return `${lowercaseField ? fieldLabel.toLowerCase() : fieldLabel} ${operatorLabel(condition.field, condition.operator)} ${value}${target}`;
 }
 
-/** « véhicule à l'extérieur de » (zones d'avant la migration 048 : « zones autres que »). */
+/** « véhicule à l'extérieur de » (règles d'avant la migration 051 : « zones autres que »). */
 function zonePositionText(operator: RuleOperator): string {
   if (operator === "in" || operator === "outside") return `véhicule ${operatorLabel("zone", operator)}`;
   if (operator === "neq") return "zones autres que";
@@ -1642,24 +1642,14 @@ function RuleDialog({
       options: (geofencesQuery.data ?? [])
         .filter(
           (geofence) =>
-            geofence.active &&
-            geofence.organizationId === resourceOrganizationId &&
-            // « égale à » : zones qui surveillent l'événement ; « différente de » : toute zone active.
-            (form.conditions.some(
-              (condition) =>
-                condition.field === "zone" && condition.operator === "neq",
-            ) ||
-              (form.trigger === "geofence_exit"
-                ? geofence.alertOnExit
-                : form.trigger === "geofence_entry"
-                  ? geofence.alertOnEntry
-                  : true)),
+            // Toute zone active du client : une zone est surveillée à l'entrée et à la sortie.
+            geofence.active && geofence.organizationId === resourceOrganizationId,
         )
         .map((geofence) => ({ value: geofence.id, label: geofence.name })),
       isLoading: resourcesEnabled && geofencesQuery.isFetching,
       error: resourcesEnabled ? geofencesQuery.error : null,
       emptyMessage: resourcesEnabled
-        ? undefined
+        ? "Aucune zone active : créez-en une dans Zones géographiques."
         : "Sélectionnez un client pour charger les zones.",
     },
     schedule: {

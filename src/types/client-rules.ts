@@ -35,8 +35,8 @@ export interface Geofence {
   radiusM: number | null;
   /** Polygone (3 sommets minimum). */
   points: LatLng[];
-  /** Zone autorisée (alerte à la sortie) ou interdite (alerte à l'entrée). */
-  kind: "authorized" | "forbidden";
+  /** Une seule sorte de zone, surveillée à l'entrée et à la sortie (plus d'autorisée / interdite). */
+  kind: "zone";
   alertOnEntry: boolean;
   alertOnExit: boolean;
   /** GeofenceAssignment : véhicules surveillés (vide = tous ceux du client). */

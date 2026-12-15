@@ -81,10 +81,11 @@ const COLORS = [
   ["#7c3aed", "Violet"],
 ];
 
-function getGeofenceAlertSettings(kind: GeofencePayload["kind"]) {
+/** Une seule sorte de zone : surveillée à l'entrée ET à la sortie (le moteur de règles choisit l'événement). */
+function getGeofenceAlertSettings() {
   return {
-    alertOnEntry: kind === "forbidden",
-    alertOnExit: kind === "authorized",
+    alertOnEntry: true,
+    alertOnExit: true,
   };
 }
 
@@ -96,8 +97,8 @@ const emptyDraft = (organizationId: string): GeofencePayload => ({
   center: null,
   radiusM: 300,
   points: [],
-  kind: "authorized",
-  ...getGeofenceAlertSettings("authorized"),
+  kind: "zone",
+  ...getGeofenceAlertSettings(),
   vehicleIds: [],
   color: "#2563eb",
   active: true,
@@ -314,7 +315,8 @@ export function Zones({
       {
         payload: {
           ...draft.payload,
-          ...getGeofenceAlertSettings(draft.payload.kind),
+          kind: "zone",
+          ...getGeofenceAlertSettings(),
           vehicleIds: [],
         },
         id: draft.id,
@@ -371,7 +373,7 @@ export function Zones({
       {scoped ? null : (
         <PageHeader
           title="Zones géographiques"
-          description="Zones autorisées ou interdites, en cercle ou en polygone, avec alerte à l'entrée et/ou à la sortie."
+          description="Zones en cercle ou en polygone, surveillées à l'entrée et à la sortie : les actions se configurent dans le moteur de règles."
           actions={
             // Sans retour à la ligne : client, flotte et « Nouvelle zone » restent alignés à droite.
             <div className="flex flex-nowrap items-center gap-2">
@@ -727,47 +729,11 @@ export function Zones({
                   </div>
                 )}
                 <Field className="gap-1.5">
-                  <FieldLabel htmlFor="gf-kind">Type de zone</FieldLabel>
-                  <Select
-                    value={p.kind}
-                    onValueChange={(v) => {
-                      const kind = v as GeofencePayload["kind"];
-                      setDraft((d) =>
-                        d
-                          ? {
-                              ...d,
-                              payload: {
-                                ...d.payload,
-                                kind,
-                                ...getGeofenceAlertSettings(kind),
-                                color:
-                                  kind === "forbidden"
-                                    ? "#dc2626"
-                                    : d.payload.color,
-                              },
-                            }
-                          : d,
-                      );
-                    }}
-                  >
-                    <SelectTrigger id="gf-kind" className="w-full">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent position="popper">
-                      <SelectGroup>
-                        <SelectItem value="authorized">
-                          Zone autorisée
-                        </SelectItem>
-                        <SelectItem value="forbidden">
-                          Zone interdite
-                        </SelectItem>
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
+                  <FieldLabel>Événements surveillés</FieldLabel>
                   <FieldDescription>
-                    Une zone interdite déclenche les règles à l'entrée; une zone
-                    autorisée, à la sortie. Configurez les actions dans le
-                    moteur de règles.
+                    Entrée et sortie de la zone. Choisissez l'événement
+                    (« Entrée de zone » ou « Sortie de zone ») et les actions
+                    dans le moteur de règles.
                   </FieldDescription>
                 </Field>
                 <Field className="gap-1.5">
@@ -895,7 +861,6 @@ export function Zones({
                       >
                         <p className="truncate font-medium text-sm">{z.name}</p>
                         <p className="truncate text-muted-foreground text-xs">
-                          {z.kind === "forbidden" ? "Interdite" : "Autorisée"} ·{" "}
                           {z.shape === "circle"
                             ? `cercle ${z.radiusM} m`
                             : `polygone ${z.points.length} pts`}
