@@ -267,6 +267,23 @@ export const sidebarItems: NavGroup[] = [
           },
         ],
       },
+      {
+        id: "reports",
+        title: "Rapports",
+        icon: FileSignature,
+        subItems: [
+          {
+            id: "report-standards",
+            title: "Rapports standards",
+            url: "/dashboard/reports/standards",
+          },
+          {
+            id: "report-personnalized",
+            title: "Rapports personnalisés",
+            url: "/dashboard/reports/personnalized",
+          },
+        ],
+      },
     ],
   },
   /*
