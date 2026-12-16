@@ -225,6 +225,11 @@ const FEMININE_OPERATOR_LABELS: Partial<Record<RuleOperator, string>> = {
 };
 
 /** Opérateur en toutes lettres, accordé au critère : « Vitesse de conduite supérieure à ». */
+/** Entrée ou sortie de zone : plusieurs zones sélectionnables (OU). */
+function isZoneEvent(trigger: EventType | undefined): boolean {
+  return trigger === "geofence_exit" || trigger === "geofence_entry";
+}
+
 /** Zones : position du véhicule par rapport à la zone sélectionnée. */
 const ZONE_OPERATOR_LABELS: Partial<Record<RuleOperator, string>> = {
   in: "à l'intérieur de",
@@ -335,7 +340,9 @@ function RuleConditionValue({
         options.map((option) => [option.value, option.label]),
       );
       const zoneHint =
-        "La règle se déclenche quand le véhicule sort d'une des zones sélectionnées : il est alors à l'extérieur.";
+        trigger === "geofence_entry"
+          ? "La règle se déclenche quand le véhicule entre dans une des zones sélectionnées : il est alors à l'intérieur."
+          : "La règle se déclenche quand le véhicule sort d'une des zones sélectionnées : il est alors à l'extérieur.";
       const labels = selectedValues.map(
         (selected, index) =>
           labelsByValue.get(selected) ??
@@ -1532,7 +1539,7 @@ function RuleDialog({
             rest.trigger,
           );
           if (
-            rest.trigger !== "geofence_exit" ||
+            !isZoneEvent(rest.trigger) ||
             normalized.field !== "zone" ||
             normalized.values?.length
           ) {
@@ -1676,7 +1683,7 @@ function RuleDialog({
       .map((condition) => {
         const normalized = normalizeRuleConditionOperator(condition, trigger);
         if (normalized.field !== "zone") return normalized;
-        if (trigger === "geofence_exit") {
+        if (isZoneEvent(trigger)) {
           return {
             ...normalized,
             values: normalized.values?.length
@@ -1918,7 +1925,7 @@ function RuleDialog({
                   valueLabels={c.valueLabels}
                   source={conditionOptionSources[c.field]}
                   multiple={
-                    form.trigger === "geofence_exit" && c.field === "zone"
+                    isZoneEvent(form.trigger) && c.field === "zone"
                   }
                   onChange={(value, valueLabel, values, valueLabels) =>
                     set(
