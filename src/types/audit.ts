@@ -90,11 +90,5 @@ export interface AuditActions {
   meta: { window: AuditWindow };
 }
 
-/** Plafond de la fenêtre de consultation, en jours (au-delà : `E_WINDOW_TOO_WIDE`). */
-export const AUDIT_MAX_WINDOW_DAYS = 366;
-
 /** Fenêtre appliquée par l'API quand l'appelant n'en donne pas. */
 export const AUDIT_DEFAULT_WINDOW_DAYS = 30;
-
-/** Plafond de `perPage` côté API. */
-export const AUDIT_MAX_PER_PAGE = 200;

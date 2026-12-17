@@ -37,7 +37,12 @@ import {
 } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
-import { useCreateOffer, useUpdateOffer } from "@/hooks/api/use-offers";
+import { LoadingRows } from "@/components/query-state";
+import {
+  useCreateOffer,
+  useOfferFeatures,
+  useUpdateOffer,
+} from "@/hooks/api/use-offers";
 import { getErrorMessage } from "@/lib/axios";
 import {
   type CreateOfferPayload,
@@ -49,12 +54,12 @@ import {
   type OfferPeriodicity,
   type OfferStatus,
   offerPeriodicityMeta,
+  type SubFeature,
   offerStatusMeta,
   type UpdateOfferPayload,
 } from "@/types/offer";
 
 import { SPACE_TABS } from "../../space_clients/_components/space-tabs";
-import { clientFeatureKeys } from "./offer-utils";
 
 const schema = z
   .object({
@@ -123,15 +128,16 @@ function toDefaults(offer?: Offer, activate = false): FormInput {
     periodicity: offer?.periodicity ?? "monthly",
     status: activate ? "active" : (offer?.status ?? "inactive"),
     launchedOn: offer?.launchedOn?.slice(0, 10) ?? "",
-    featureKeys: offer ? clientFeatureKeys(offer) : [],
+    featureKeys: offer ? offer.featureKeys : [],
     maxVehicles: offer?.maxVehicles ? String(offer.maxVehicles) : "",
     gpsHistoryDays: String(offer?.gpsHistoryDays ?? GPS_HISTORY_DAYS.default),
   };
 }
 
 /**
- * Création ou modification d'une offre. Les fonctionnalités se cochent par
- * module, d'après le catalogue de l'API ; une offre naît inactive, et une
+ * Création ou modification d'une offre. Les sous-fonctionnalités se cochent une
+ * à une, rangées sous leur rubrique de l'Espace client (la case de la rubrique
+ * les coche ou les décoche toutes), d'après le catalogue de l'API ; une offre naît inactive, et une
  * offre commercialisée exige une date de commercialisation.
  */
 export function OfferFormDialog({
@@ -149,6 +155,8 @@ export function OfferFormDialog({
 }) {
   const create = useCreateOffer();
   const update = useUpdateOffer();
+  const catalogue = useOfferFeatures();
+  const subFeatures = (catalogue.data ?? []).flatMap((f) => f.subFeatures);
   const pending = create.isPending || update.isPending;
   const form = useForm<FormInput, unknown, Values>({
     resolver: zodResolver(schema),
@@ -446,51 +454,94 @@ export function OfferFormDialog({
               name="featureKeys"
               render={({ field }) => {
                 const selected = new Set(field.value);
-                const toggle = (key: string, checked: boolean) => {
+                const setKeys = (keys: string[], checked: boolean) => {
                   const next = new Set(selected);
-                  if (checked) next.add(key);
-                  else next.delete(key);
+                  for (const key of keys) {
+                    if (checked) next.add(key);
+                    else next.delete(key);
+                  }
                   field.onChange([...next]);
                 };
+                const groups: { key: string; label: string; subs: SubFeature[] }[] = [
+                  ...SPACE_TABS.map((tab) => ({
+                    key: tab.featureKey,
+                    label: tab.label,
+                    subs: subFeatures.filter((s) => s.module === tab.featureKey),
+                  })),
+                  {
+                    key: "autres",
+                    label: "Autres (hors rubriques)",
+                    subs: subFeatures.filter((s) => s.module === null),
+                  },
+                ].filter((g) => g.subs.length > 0);
+                const modulesIncluded = SPACE_TABS.filter((tab) =>
+                  subFeatures.some(
+                    (s) => s.module === tab.featureKey && selected.has(s.key),
+                  ),
+                ).length;
                 return (
                   <FieldSet>
                     <FieldLegend variant="label">
-                      Fonctionnalités incluses ({selected.size}/
-                      {SPACE_TABS.length})
+                      Fonctionnalités incluses ({modulesIncluded}/
+                      {SPACE_TABS.length} rubriques · {selected.size}{" "}
+                      sous-fonctionnalités)
                     </FieldLegend>
-                    {offer?.featureKeys.some(
-                      (key) =>
-                        !SPACE_TABS.some((tab) => tab.featureKey === key),
-                    ) ? (
-                      <p className="text-muted-foreground text-xs">
-                        Les anciennes fonctionnalités hors des rubriques de
-                        l’espace client ne seront pas conservées à
-                        l’enregistrement.
-                      </p>
-                    ) : null}
-                    <div className="grid gap-x-6 gap-y-3 rounded-lg border p-4 sm:grid-cols-2">
-                      {SPACE_TABS.map((tab) => (
-                        <Field
-                          key={tab.featureKey}
-                          orientation="horizontal"
-                          className="items-start gap-2"
-                        >
-                          <Checkbox
-                            id={`feature-${tab.featureKey}`}
-                            checked={selected.has(tab.featureKey)}
-                            onCheckedChange={(c) =>
-                              toggle(tab.featureKey, c === true)
-                            }
-                          />
-                          <FieldLabel
-                            htmlFor={`feature-${tab.featureKey}`}
-                            className="font-normal"
-                          >
-                            {tab.label}
-                          </FieldLabel>
-                        </Field>
-                      ))}
-                    </div>
+                    {catalogue.isPending ? (
+                      <LoadingRows rows={4} />
+                    ) : (
+                      <div className="grid gap-x-6 gap-y-4 rounded-lg border p-4 sm:grid-cols-2">
+                        {groups.map((group) => {
+                          const keys = group.subs.map((s) => s.key);
+                          const count = keys.filter((k) => selected.has(k)).length;
+                          return (
+                            <div key={group.key} className="flex flex-col gap-2">
+                              <Field
+                                orientation="horizontal"
+                                className="items-start gap-2"
+                              >
+                                <Checkbox
+                                  id={`feature-${group.key}`}
+                                  checked={count === keys.length}
+                                  onCheckedChange={(c) =>
+                                    setKeys(keys, c === true)
+                                  }
+                                />
+                                <FieldLabel
+                                  htmlFor={`feature-${group.key}`}
+                                  className="font-medium"
+                                >
+                                  {group.label}
+                                  <span className="text-muted-foreground text-xs tabular-nums">
+                                    {count}/{keys.length}
+                                  </span>
+                                </FieldLabel>
+                              </Field>
+                              {group.subs.map((sub) => (
+                                <Field
+                                  key={sub.key}
+                                  orientation="horizontal"
+                                  className="items-start gap-2 pl-6"
+                                >
+                                  <Checkbox
+                                    id={`sub-feature-${sub.key}`}
+                                    checked={selected.has(sub.key)}
+                                    onCheckedChange={(c) =>
+                                      setKeys([sub.key], c === true)
+                                    }
+                                  />
+                                  <FieldLabel
+                                    htmlFor={`sub-feature-${sub.key}`}
+                                    className="font-normal"
+                                  >
+                                    {sub.label}
+                                  </FieldLabel>
+                                </Field>
+                              ))}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
                   </FieldSet>
                 );
               }}

@@ -19,12 +19,6 @@ export const offerService = {
     return data;
   },
 
-  /** GET /admin/offers/:id */
-  async get(id: string): Promise<Offer> {
-    const { data } = await api.get<ApiResponse<Offer>>(adminPath(`/offers/${id}`));
-    return data.data;
-  },
-
   /** POST /admin/offers — inactive par défaut. */
   async create(payload: CreateOfferPayload): Promise<Offer> {
     const { data } = await api.post<ApiResponse<Offer>>(adminPath("/offers"), payload);

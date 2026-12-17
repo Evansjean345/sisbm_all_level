@@ -1,6 +1,6 @@
 import { ACCESS_LEVEL_COOKIE, type AccessLevel, parseLevel } from "@/lib/access/levels";
 import { deleteClientCookie, getClientCookie, setClientCookie } from "@/lib/cookie.client";
-import type { AuthSession, AuthUser } from "@/types/auth";
+import type { AuthSession } from "@/types/auth";
 
 /**
  * Stockage de la session côté navigateur.
@@ -29,17 +29,6 @@ export function getToken(): string | null {
   if (typeof document === "undefined") return null;
   const raw = getClientCookie(AUTH_TOKEN_COOKIE);
   return raw ? decodeURIComponent(raw) : null;
-}
-
-export function getStoredUser(): AuthUser | null {
-  if (typeof document === "undefined") return null;
-  const raw = getClientCookie(AUTH_USER_COOKIE);
-  if (!raw) return null;
-  try {
-    return JSON.parse(decodeURIComponent(raw)) as AuthUser;
-  } catch {
-    return null;
-  }
 }
 
 /**

@@ -125,7 +125,5 @@ export const useVehicleGroups = (params: GroupListParams = {}, options: { enable
   useGroups("vehicle_group", params, options);
 export const useVehicleGroup = (id: string | undefined) => useGroup("vehicle_group", id);
 export const useDeviceGroups = (params: GroupListParams = {}) => useGroups("device_group", params);
-export const useDeviceGroup = (id: string | undefined) => useGroup("device_group", id);
 export const useDriverGroups = (params: GroupListParams = {}, options: { enabled?: boolean } = {}) =>
   useGroups("driver_group", params, options);
-export const useDriverGroup = (id: string | undefined) => useGroup("driver_group", id);

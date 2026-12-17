@@ -1,5 +1,5 @@
 import type { StatusTone } from "@/components/status-badge";
-import type { EventType, NotificationChannel, Severity } from "@/types/alerting";
+import type { EventType, Severity } from "@/types/alerting";
 
 type Meta = { label: string; tone: StatusTone };
 
@@ -27,10 +27,4 @@ export const severityMeta: Record<Severity, Meta> = {
   high: { label: "Haute", tone: "orange" },
   medium: { label: "Moyenne", tone: "warning" },
   low: { label: "Basse", tone: "info" },
-};
-
-export const channelLabels: Record<NotificationChannel, string> = {
-  sms: "SMS",
-  email: "E-mail",
-  push: "Notification application",
 };

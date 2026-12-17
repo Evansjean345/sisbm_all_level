@@ -33,12 +33,6 @@ export function useLiveVehicles(vehicles: VehicleDetail[]): VehicleDetail[] {
   return useMemo(() => vehicles.map((v) => withLivePosition(v, positions[v.id])), [vehicles, positions]);
 }
 
-/** Un véhicule avec sa position temps réel. */
-export function useLiveVehicle(vehicle: VehicleDetail | undefined): VehicleDetail | undefined {
-  const live = useRealtimeStore((s) => (vehicle ? s.positions[vehicle.id] : undefined));
-  return useMemo(() => (vehicle ? withLivePosition(vehicle, live) : undefined), [vehicle, live]);
-}
-
 /** Le flux est-il ouvert ? (les écrans espacent alors leur rafraîchissement de secours) */
 export function useRealtimeConnected(): boolean {
   return useRealtimeStore((s) => s.status === "connected" && s.channels > 0);

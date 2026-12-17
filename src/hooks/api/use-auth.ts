@@ -97,16 +97,6 @@ export function useResetPassword() {
   return useMutation({ mutationFn: (payload: ResetPasswordPayload) => authService.resetPassword(payload) });
 }
 
-/** Organisation du compte connecté (GET /organization). */
-export function useCurrentOrganization(enabled = true) {
-  return useQuery({
-    queryKey: queryKeys.organization.current,
-    queryFn: authService.currentOrganization,
-    enabled: enabled && typeof document !== "undefined" && Boolean(getToken()),
-    staleTime: 5 * 60_000,
-  });
-}
-
 export function useLogout() {
   return useMutation({
     mutationFn: () => authService.logout().catch(() => undefined),

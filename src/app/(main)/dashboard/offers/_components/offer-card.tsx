@@ -1,4 +1,5 @@
 import { StatusBadge } from "@/components/status-badge";
+import { Badge } from "@/components/ui/badge";
 import {
   Card,
   CardAction,
@@ -16,12 +17,7 @@ import { formatDate, formatNumber } from "@/lib/format";
 import { type Offer, offerStatusMeta } from "@/types/offer";
 
 import { OfferRowActions } from "./offer-row-actions";
-import {
-  clientFeatureKeys,
-  formatLimit,
-  formatOfferPrice,
-  launchLabel,
-} from "./offer-utils";
+import { formatLimit, formatOfferPrice, launchLabel } from "./offer-utils";
 
 export function OfferCard({
   offer,
@@ -34,6 +30,7 @@ export function OfferCard({
     label: offer.status,
     tone: "neutral" as const,
   };
+  const subFeatures = offer.features.flatMap((f) => f.subFeatures);
 
   return (
     <Card className="h-full">
@@ -94,7 +91,7 @@ export function OfferCard({
           <div className="flex flex-col gap-0.5">
             <dt className="text-muted-foreground text-xs">Fonctionnalités</dt>
             <dd className="tabular-nums">
-              {clientFeatureKeys(offer).length} / {featureCount}
+              {offer.clientModules.length} / {featureCount}
             </dd>
           </div>
           <div className="flex flex-col gap-0.5">
@@ -102,6 +99,26 @@ export function OfferCard({
             <dd>{formatLimit(offer.gpsHistoryDays, "jours")}</dd>
           </div>
         </dl>
+
+        {/* Sous-fonctionnalités incluses, dans l'ordre du catalogue (`features` de l'API). */}
+        <div className="flex flex-col gap-1.5">
+          <span className="text-muted-foreground text-xs">
+            Sous-fonctionnalités
+          </span>
+          {subFeatures.length === 0 ? (
+            <span className="text-muted-foreground text-sm">Aucune</span>
+          ) : (
+            <ul className="flex flex-wrap gap-1">
+              {subFeatures.map((s) => (
+                <li key={s.key}>
+                  <Badge variant="outline" className="font-normal">
+                    {s.label}
+                  </Badge>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
 
         <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t pt-3">
           <StatusBadge tone={meta.tone}>{meta.label}</StatusBadge>

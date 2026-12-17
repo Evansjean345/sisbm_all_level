@@ -23,8 +23,6 @@
 
 export type AccessLevel = 1 | 2 | 3;
 
-export const ACCESS_LEVELS = [1, 2, 3] as const satisfies readonly AccessLevel[];
-
 /** Joker absolu : réservé à l'exploitant de la plateforme (même règle que l'API). */
 export const PLATFORM_WILDCARD = "*";
 

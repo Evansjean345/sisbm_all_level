@@ -6,7 +6,7 @@ import { queryKeys } from "@/hooks/api/query-keys";
 import { offerService } from "@/services/offer.service";
 import { type CreateOfferPayload, compareOffers, type OfferListParams, type UpdateOfferPayload } from "@/types/offer";
 
-/** Offres commerciales (plateforme). Toute écriture relit listes et détails. */
+/** Offres commerciales (plateforme). Toute écriture relit les listes. */
 function useInvalidateOffers() {
   const queryClient = useQueryClient();
   return () => void queryClient.invalidateQueries({ queryKey: queryKeys.offers.all });
@@ -29,15 +29,6 @@ export function useOffers(params: OfferListParams = {}, options: { enabled?: boo
     select: (page) => ({ ...page, data: [...page.data].sort(compareOffers) }),
     enabled: options.enabled ?? true,
     placeholderData: keepPreviousData,
-  });
-}
-
-export function useOffer(id: string | undefined) {
-  return useQuery({
-    queryKey: queryKeys.offers.detail(id ?? ""),
-    queryFn: () => offerService.get(id as string),
-    enabled: Boolean(id),
-    retry: false,
   });
 }
 

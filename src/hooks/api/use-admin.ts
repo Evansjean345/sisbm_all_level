@@ -19,16 +19,6 @@ export function useAdminOverview() {
   return useQuery({ queryKey: queryKeys.admin.overview, queryFn: () => adminService.overview(), ...STATS });
 }
 
-/** Indicateurs de l'organisation du jeton (niveaux 2 et 3). */
-export function useOrganizationOverview(enabled = true) {
-  return useQuery({
-    queryKey: queryKeys.admin.organizationOverview,
-    queryFn: () => adminService.organizationOverview(),
-    enabled,
-    ...STATS,
-  });
-}
-
 /** Séries journalières des courbes : 5 min suffisent, la dernière journée évolue lentement. */
 export function useAdminActivity(params: ActivityParams = {}) {
   return useQuery({

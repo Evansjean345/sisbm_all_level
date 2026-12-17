@@ -97,7 +97,6 @@ export const queryKeys = {
     // Hors du préfixe « offers » : une écriture sur une offre ne relit pas le catalogue.
     features: ["offer-features"] as const,
     list: (params: OfferListParams) => ["offers", "list", params] as const,
-    detail: (id: string) => ["offers", "detail", id] as const,
   },
   subscriptions: {
     all: ["subscriptions"] as const,

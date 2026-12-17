@@ -102,12 +102,6 @@ export function auditActionLabel(action: string): string {
   return parts.join(" · ");
 }
 
-/** Forme courte pour les colonnes étroites : seulement le verbe. */
-export function auditActionShortLabel(action: string): string {
-  const verb = action.split(".").slice(2).join(".");
-  return VERBS[verb] ?? humanize(verb || action);
-}
-
 export function auditResourceLabel(resourceType: AuditResourceType): string {
   return RESOURCES[resourceType] ?? humanize(String(resourceType));
 }

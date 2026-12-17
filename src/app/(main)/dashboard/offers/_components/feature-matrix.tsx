@@ -1,5 +1,7 @@
 "use client";
 
+import { Fragment } from "react";
+
 import { Check, Minus } from "lucide-react";
 
 import {
@@ -17,16 +19,72 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import type { Offer } from "@/types/offer";
+import { useOfferFeatures } from "@/hooks/api/use-offers";
+import type { Offer, SubFeature } from "@/types/offer";
 
 import { SPACE_TABS } from "../../space_clients/_components/space-tabs";
-import { clientFeatureKeys } from "./offer-utils";
+
+/** Pastille incluse / non incluse d'une cellule de la matrice. */
+function Inclusion({
+  included,
+  label,
+  small = false,
+}: {
+  included: boolean;
+  label: string;
+  small?: boolean;
+}) {
+  return (
+    <span
+      className={`mx-auto inline-flex ${small ? "size-6" : "size-8"} items-center justify-center rounded-full ${
+        included
+          ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+          : "text-muted-foreground/50"
+      }`}
+      role="img"
+      aria-label={`${label} : ${included ? "incluse" : "non incluse"}`}
+    >
+      {included ? (
+        <Check aria-hidden="true" className={small ? "size-3.5" : "size-4"} />
+      ) : (
+        <Minus aria-hidden="true" className={small ? "size-3.5" : "size-4"} />
+      )}
+    </span>
+  );
+}
 
 /**
- * Vue comparative en lecture seule des fonctionnalités incluses par offre.
+ * Vue comparative en lecture seule des fonctionnalités incluses par offre :
+ * chaque rubrique de l'Espace client, puis ses sous-fonctionnalités (catalogue
+ * `/admin/offers/features`, champ `module`). Les sous-fonctionnalités hors
+ * modules (alertes, support) ne sont listées que si une offre en contient.
  * Les changements se font dans le formulaire de modification de l'offre.
  */
 export function FeatureMatrix({ offers }: { offers: Offer[] }) {
+  const catalogue = useOfferFeatures();
+  const subFeatures = (catalogue.data ?? []).flatMap((f) => f.subFeatures);
+  const others = subFeatures.filter(
+    (s) => s.module === null && offers.some((o) => o.featureKeys.includes(s.key)),
+  );
+
+  const subRows = (rows: SubFeature[]) =>
+    rows.map((sub) => (
+      <TableRow key={sub.key}>
+        <TableCell className="pl-10! text-muted-foreground text-sm">
+          {sub.label}
+        </TableCell>
+        {offers.map((offer) => (
+          <TableCell key={offer.id} className="py-1 text-center">
+            <Inclusion
+              small
+              included={offer.featureKeys.includes(sub.key)}
+              label={`${sub.label} dans l'offre ${offer.name}`}
+            />
+          </TableCell>
+        ))}
+      </TableRow>
+    ));
+
   return (
     <Card>
       <CardHeader>
@@ -65,34 +123,34 @@ export function FeatureMatrix({ offers }: { offers: Offer[] }) {
             </TableHeader>
             <TableBody>
               {SPACE_TABS.map((tab) => (
-                <TableRow key={tab.featureKey}>
-                  <TableCell className="font-medium">{tab.label}</TableCell>
-                  {offers.map((offer) => {
-                    const included = clientFeatureKeys(offer).includes(
-                      tab.featureKey,
-                    );
-                    return (
+                <Fragment key={tab.featureKey}>
+                  <TableRow>
+                    <TableCell className="font-medium">{tab.label}</TableCell>
+                    {offers.map((offer) => (
                       <TableCell key={offer.id} className="text-center">
-                        <span
-                          className={`mx-auto inline-flex size-8 items-center justify-center rounded-full ${
-                            included
-                              ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                              : "text-muted-foreground/50"
-                          }`}
-                          role="img"
-                          aria-label={`${tab.label} : ${included ? "incluse" : "non incluse"} dans l'offre ${offer.name}`}
-                        >
-                          {included ? (
-                            <Check aria-hidden="true" className="size-4" />
-                          ) : (
-                            <Minus aria-hidden="true" className="size-4" />
-                          )}
-                        </span>
+                        <Inclusion
+                          included={offer.clientModules.includes(tab.featureKey)}
+                          label={`${tab.label} dans l'offre ${offer.name}`}
+                        />
                       </TableCell>
-                    );
-                  })}
-                </TableRow>
+                    ))}
+                  </TableRow>
+                  {subRows(subFeatures.filter((s) => s.module === tab.featureKey))}
+                </Fragment>
               ))}
+              {others.length > 0 ? (
+                <>
+                  <TableRow>
+                    <TableCell
+                      className="font-medium"
+                      colSpan={offers.length + 1}
+                    >
+                      Autres (hors rubriques)
+                    </TableCell>
+                  </TableRow>
+                  {subRows(others)}
+                </>
+              ) : null}
             </TableBody>
           </Table>
         </div>

@@ -96,9 +96,3 @@ export const DRIVER_GROUP_FAMILY: GroupFamily = {
   memberIcon: Contact,
   writePermission: "vehicle:write",
 };
-
-export const groupFamilies: Record<GroupKind, GroupFamily> = {
-  vehicle_group: VEHICLE_GROUP_FAMILY,
-  device_group: DEVICE_GROUP_FAMILY,
-  driver_group: DRIVER_GROUP_FAMILY,
-};

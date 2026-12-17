@@ -1,5 +1,6 @@
 import type { StatusTone } from "@/components/status-badge";
 import type { PaginationParams } from "@/types/api";
+import type { ClientFeatureKey } from "@/types/client-space";
 
 /**
  * Catalogue des offres (migrations 022 à 027) — routes `/admin/offers/*`,
@@ -56,6 +57,8 @@ export interface SubFeature {
   key: string;
   label: string;
   path: string;
+  /** Rubrique de l'Espace client qui la contient ; `null` : hors modules (alertes, support). */
+  module: ClientFeatureKey | null;
 }
 
 /** Fonctionnalité du catalogue : un nom et ses sous-fonctionnalités (même découpage que le menu). */
@@ -82,6 +85,8 @@ export interface Offer {
   gpsHistoryDays: number;
   /** Clés des sous-fonctionnalités incluses (voir `SubFeature.key`). */
   featureKeys: string[];
+  /** Rubriques de l'Espace client incluses (modules cochés dans le formulaire). */
+  clientModules: ClientFeatureKey[];
   /** Les mêmes, rangées sous leur fonctionnalité (sous-objets). */
   features: Feature[];
   /** Pages du tableau de bord du distributeur ouvertes par l'offre. */

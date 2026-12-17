@@ -13,9 +13,6 @@ import type { StatusTone } from "@/components/status-badge";
 export const ALERT_STATUSES = ["new", "acknowledged", "resolved", "closed", "false_positive"] as const;
 export type AlertStatus = (typeof ALERT_STATUSES)[number];
 
-/** Alertes encore ouvertes. */
-export const OPEN_ALERT_STATUSES = ["new", "acknowledged"] as const satisfies readonly AlertStatus[];
-
 /** Mêmes transitions que l'API (domain/event/code_legacy/event/event_alert_statuses.ts). */
 export const ALERT_TRANSITIONS: Record<AlertStatus, readonly AlertStatus[]> = {
   new: ["acknowledged", "resolved", "closed", "false_positive"],
