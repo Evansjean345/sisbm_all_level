@@ -100,26 +100,6 @@ export function OfferCard({
           </div>
         </dl>
 
-        {/* Sous-fonctionnalités incluses, dans l'ordre du catalogue (`features` de l'API). */}
-        <div className="flex flex-col gap-1.5">
-          <span className="text-muted-foreground text-xs">
-            Sous-fonctionnalités
-          </span>
-          {subFeatures.length === 0 ? (
-            <span className="text-muted-foreground text-sm">Aucune</span>
-          ) : (
-            <ul className="flex flex-wrap gap-1">
-              {subFeatures.map((s) => (
-                <li key={s.key}>
-                  <Badge variant="outline" className="font-normal">
-                    {s.label}
-                  </Badge>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-
         <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t pt-3">
           <StatusBadge tone={meta.tone}>{meta.label}</StatusBadge>
           <span className="text-muted-foreground text-xs">
