@@ -20,9 +20,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useOfferFeatures } from "@/hooks/api/use-offers";
-import type { Offer, SubFeature } from "@/types/offer";
-
-import { SPACE_TABS } from "../../space_clients/_components/space-tabs";
+import type { Offer } from "@/types/offer";
 
 /** Pastille incluse / non incluse d'une cellule de la matrice. */
 function Inclusion({
@@ -55,19 +53,38 @@ function Inclusion({
 
 /**
  * Vue comparative en lecture seule des fonctionnalités incluses par offre :
- * chaque rubrique de l'Espace client, puis ses sous-fonctionnalités (catalogue
- * `/admin/offers/features`, champ `module`). Les sous-fonctionnalités hors
- * modules (alertes, support) ne sont listées que si une offre en contient.
+ * chaque fonctionnalité de la table `features`, puis ses `sub_features`
+ * (catalogue `/admin/offers/features`, dans l'ordre des ids). Une
+ * fonctionnalité affiche « 1/2 » quand l'offre n'en contient qu'une partie.
  * Les changements se font dans le formulaire de modification de l'offre.
  */
 export function FeatureMatrix({ offers }: { offers: Offer[] }) {
   const catalogue = useOfferFeatures();
-  const subFeatures = (catalogue.data ?? []).flatMap((f) => f.subFeatures);
-  const others = subFeatures.filter(
-    (s) => s.module === null && offers.some((o) => o.featureKeys.includes(s.key)),
-  );
+  const features = (catalogue.data ?? []).filter((f) => f.subFeatures.length > 0);
 
-  const subRows = (rows: SubFeature[]) =>
+  const featureCell = (offer: Offer, keys: string[], label: string) => {
+    const count = keys.filter((k) => offer.featureKeys.includes(k)).length;
+    if (count > 0 && count < keys.length) {
+      return (
+        <span className="text-muted-foreground text-xs tabular-nums">
+          <span aria-hidden="true">
+            {count}/{keys.length}
+          </span>
+          <span className="sr-only">
+            {`${label} dans l'offre ${offer.name} : ${count} sur ${keys.length}`}
+          </span>
+        </span>
+      );
+    }
+    return (
+      <Inclusion
+        included={count === keys.length}
+        label={`${label} dans l'offre ${offer.name}`}
+      />
+    );
+  };
+
+  const subRows = (rows: Offer["features"][number]["subFeatures"]) =>
     rows.map((sub) => (
       <TableRow key={sub.key}>
         <TableCell className="pl-10! text-muted-foreground text-sm">
@@ -122,35 +139,22 @@ export function FeatureMatrix({ offers }: { offers: Offer[] }) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {SPACE_TABS.map((tab) => (
-                <Fragment key={tab.featureKey}>
-                  <TableRow>
-                    <TableCell className="font-medium">{tab.label}</TableCell>
-                    {offers.map((offer) => (
-                      <TableCell key={offer.id} className="text-center">
-                        <Inclusion
-                          included={offer.clientModules.includes(tab.featureKey)}
-                          label={`${tab.label} dans l'offre ${offer.name}`}
-                        />
-                      </TableCell>
-                    ))}
-                  </TableRow>
-                  {subRows(subFeatures.filter((s) => s.module === tab.featureKey))}
-                </Fragment>
-              ))}
-              {others.length > 0 ? (
-                <>
-                  <TableRow>
-                    <TableCell
-                      className="font-medium"
-                      colSpan={offers.length + 1}
-                    >
-                      Autres (hors rubriques)
-                    </TableCell>
-                  </TableRow>
-                  {subRows(others)}
-                </>
-              ) : null}
+              {features.map((feature) => {
+                const keys = feature.subFeatures.map((sub) => sub.key);
+                return (
+                  <Fragment key={feature.id}>
+                    <TableRow>
+                      <TableCell className="font-medium">{feature.name}</TableCell>
+                      {offers.map((offer) => (
+                        <TableCell key={offer.id} className="text-center">
+                          {featureCell(offer, keys, feature.name)}
+                        </TableCell>
+                      ))}
+                    </TableRow>
+                    {subRows(feature.subFeatures)}
+                  </Fragment>
+                );
+              })}
             </TableBody>
           </Table>
         </div>

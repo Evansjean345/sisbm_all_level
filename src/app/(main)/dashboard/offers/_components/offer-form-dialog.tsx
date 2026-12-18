@@ -59,7 +59,6 @@ import {
   type UpdateOfferPayload,
 } from "@/types/offer";
 
-import { SPACE_TABS } from "../../space_clients/_components/space-tabs";
 
 const schema = z
   .object({
@@ -136,8 +135,9 @@ function toDefaults(offer?: Offer, activate = false): FormInput {
 
 /**
  * Création ou modification d'une offre. Les sous-fonctionnalités se cochent une
- * à une, rangées sous leur rubrique de l'Espace client (la case de la rubrique
- * les coche ou les décoche toutes), d'après le catalogue de l'API ; une offre naît inactive, et une
+ * à une, rangées sous leur fonctionnalité (tables `features` / `sub_features`,
+ * via `/admin/offers/features` ; la case de la fonctionnalité les coche ou les
+ * décoche toutes) ; une offre naît inactive, et une
  * offre commercialisée exige une date de commercialisation.
  */
 export function OfferFormDialog({
@@ -462,29 +462,20 @@ export function OfferFormDialog({
                   }
                   field.onChange([...next]);
                 };
-                const groups: { key: string; label: string; subs: SubFeature[] }[] = [
-                  ...SPACE_TABS.map((tab) => ({
-                    key: tab.featureKey,
-                    label: tab.label,
-                    subs: subFeatures.filter((s) => s.module === tab.featureKey),
-                  })),
-                  {
-                    key: "autres",
-                    label: "Autres (hors rubriques)",
-                    subs: subFeatures.filter((s) => s.module === null),
-                  },
-                ].filter((g) => g.subs.length > 0);
-                const modulesIncluded = SPACE_TABS.filter((tab) =>
-                  subFeatures.some(
-                    (s) => s.module === tab.featureKey && selected.has(s.key),
-                  ),
+                // Une fonctionnalité (table `features`) et ses sous-fonctionnalités par groupe.
+                const groups: { key: string; label: string; subs: SubFeature[] }[] =
+                  (catalogue.data ?? [])
+                    .map((f) => ({ key: String(f.id), label: f.name, subs: f.subFeatures }))
+                    .filter((g) => g.subs.length > 0);
+                const featuresIncluded = groups.filter((g) =>
+                  g.subs.some((s) => selected.has(s.key)),
                 ).length;
                 return (
                   <FieldSet>
                     <FieldLegend variant="label">
-                      Fonctionnalités incluses ({modulesIncluded}/
-                      {SPACE_TABS.length} rubriques · {selected.size}{" "}
-                      sous-fonctionnalités)
+                      Fonctionnalités incluses ({featuresIncluded}/
+                      {groups.length} fonctionnalités · {selected.size}/
+                      {subFeatures.length} sous-fonctionnalités)
                     </FieldLegend>
                     {catalogue.isPending ? (
                       <LoadingRows rows={4} />

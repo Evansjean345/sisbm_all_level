@@ -8,11 +8,10 @@ import { PageHeader } from "@/components/page-header";
 import { EmptyState, ErrorState, LoadingRows } from "@/components/query-state";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { useOffers } from "@/hooks/api/use-offers";
+import { useOfferFeatures, useOffers } from "@/hooks/api/use-offers";
 import { FeatureMatrix } from "./feature-matrix";
 import { OfferCard } from "./offer-card";
 import { OfferFormDialog } from "./offer-form-dialog";
-import { SPACE_TABS } from "../../space_clients/_components/space-tabs";
 
 /**
  * Catalogue des offres : cartes (tarif, souscriptions, véhicules, statut) puis
@@ -22,6 +21,8 @@ import { SPACE_TABS } from "../../space_clients/_components/space-tabs";
 export function Offers() {
   const [createOpen, setCreateOpen] = useState(false);
   const offers = useOffers({ perPage: 100 });
+  // Catalogue de la base (tables `features` / `sub_features`).
+  const catalogue = useOfferFeatures();
 
   const rows = offers.data?.data ?? [];
   const pending = offers.isPending;
@@ -82,7 +83,7 @@ export function Offers() {
               <OfferCard
                 key={offer.id}
                 offer={offer}
-                featureCount={SPACE_TABS.length}
+                featureCount={catalogue.data?.length ?? 0}
               />
             ))}
           </div>

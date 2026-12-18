@@ -1,5 +1,4 @@
 import { StatusBadge } from "@/components/status-badge";
-import { Badge } from "@/components/ui/badge";
 import {
   Card,
   CardAction,
@@ -30,7 +29,6 @@ export function OfferCard({
     label: offer.status,
     tone: "neutral" as const,
   };
-  const subFeatures = offer.features.flatMap((f) => f.subFeatures);
 
   return (
     <Card className="h-full">
@@ -91,7 +89,8 @@ export function OfferCard({
           <div className="flex flex-col gap-0.5">
             <dt className="text-muted-foreground text-xs">Fonctionnalités</dt>
             <dd className="tabular-nums">
-              {offer.clientModules.length} / {featureCount}
+              {/* `features` de l'offre : fonctionnalités dont au moins une sous-fonctionnalité est incluse. */}
+              {offer.features.length} / {featureCount}
             </dd>
           </div>
           <div className="flex flex-col gap-0.5">
