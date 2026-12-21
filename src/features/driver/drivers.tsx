@@ -8,7 +8,6 @@ import { useRouter } from "next/navigation";
 import { Contact, Download, Plus, RefreshCw, Search, Truck, UsersRound, UserX } from "lucide-react";
 
 import { MetricCard, metricGridClass } from "@/components/metric-card";
-import { PageHeader } from "@/components/page-header";
 import { PaginationBar } from "@/components/pagination-bar";
 import { Can, useOptionalAccess } from "@/components/providers/access-provider";
 import { EmptyState, ErrorState, LoadingRows } from "@/components/query-state";
@@ -24,6 +23,7 @@ import { DriverFormDialog } from "@/features/driver/driver-form-dialog";
 import { DriverRowActions } from "@/features/driver/driver-row-actions";
 import { ALL_ORGANIZATIONS, DriverOrganizationFilter, NO_ORGANIZATION } from "@/features/driver/driver-selects";
 import { licenseState } from "@/features/driver/license-state";
+import { DriverWorkspace } from "@/features/driver/workspace/driver-workspace";
 import { useDrivers } from "@/hooks/api/use-drivers";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { downloadCsv, formatDate } from "@/lib/format";
@@ -36,7 +36,8 @@ const ALL = "all";
  * (conducteurs sans organisation).
  *
  * `organizationId` (espace client) fixe l'organisation : filtre, colonne,
- * vivier et choix d'organisation du formulaire disparaissent.
+ * vivier et choix d'organisation du formulaire disparaissent. Hors espace
+ * client, la liste est le premier onglet de la gestion des conducteurs.
  */
 export function Drivers({ organizationId: scoped }: { organizationId?: string } = {}) {
   const router = useRouter();
@@ -98,17 +99,9 @@ export function Drivers({ organizationId: scoped }: { organizationId?: string } 
     </>
   );
 
-  return (
+  const content = (
     <div className="flex flex-col gap-4">
-      {scoped ? (
-        <div className="flex flex-wrap justify-end gap-2">{headerActions}</div>
-      ) : (
-        <PageHeader
-          title="Conducteurs"
-          description="Conducteurs des organisations clientes et vivier de l'exploitant. Rattachez-les à une organisation, à un véhicule et à des équipes."
-          actions={headerActions}
-        />
-      )}
+      {scoped ? <div className="flex flex-wrap justify-end gap-2">{headerActions}</div> : null}
 
       <div className={metricGridClass}>
         <MetricCard icon={Contact} label="Conducteurs" value={total} hint="Selon les filtres en cours." />
@@ -332,5 +325,12 @@ export function Drivers({ organizationId: scoped }: { organizationId?: string } 
         onCreated={(created) => router.push(`/dashboard/driver/${created.id}`)}
       />
     </div>
+  );
+
+  if (scoped) return content;
+  return (
+    <DriverWorkspace view="list" actions={headerActions}>
+      {content}
+    </DriverWorkspace>
   );
 }

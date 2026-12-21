@@ -178,6 +178,21 @@ export const sidebarItems: NavGroup[] = [
             url: "/dashboard/group_driver",
             icon: UsersRound,
           },
+          {
+            id: "driver-assignments",
+            title: "Affectations",
+            url: "/dashboard/driver/assignments",
+          },
+          {
+            id: "driver-activity",
+            title: "Activité & événements",
+            url: "/dashboard/driver/activity",
+          },
+          {
+            id: "driver-performance",
+            title: "Performance & scores",
+            url: "/dashboard/driver/performance",
+          },
         ],
       },
       {

@@ -4,6 +4,7 @@ import type { AuditLogListParams } from "@/types/audit";
 import type { TripReportParams } from "@/types/client-space";
 import type { DeviceListParams } from "@/types/device";
 import type { DriverListParams } from "@/types/driver";
+import type { DriverAssignmentListParams, DriverPeriodParams } from "@/types/driver-performance";
 import type { GroupKind, GroupListParams } from "@/types/group";
 import type { IncidentListParams } from "@/types/incident";
 import type { EmailHistoryParams, SmsHistoryParams } from "@/types/notification";
@@ -91,6 +92,13 @@ export const queryKeys = {
     list: (params: DriverListParams) => ["drivers", "list", params] as const,
     detail: (id: string) => ["drivers", "detail", id] as const,
     ofVehicle: (vehicleId: string) => ["drivers", "vehicle", vehicleId] as const,
+    // Affectations, activité et score (migration 052) : sous « drivers », relus
+    // avec les conducteurs (une écriture de véhicule crée ou clôt une affectation).
+    assignments: (params: DriverAssignmentListParams) => ["drivers", "assignments", params] as const,
+    activity: (id: string, params: DriverPeriodParams) => ["drivers", "activity", id, params] as const,
+    monthly: (id: string, months: number) => ["drivers", "monthly", id, months] as const,
+    ranking: (params: DriverPeriodParams) => ["drivers", "ranking", params] as const,
+    scoreRules: ["drivers", "score-rules"] as const,
   },
   offers: {
     all: ["offers"] as const,
