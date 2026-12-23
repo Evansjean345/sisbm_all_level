@@ -25,6 +25,7 @@ export type EventReportColumn =
   | "speed"
   | "threshold"
   | "actual"
+  | "address"
   | "location"
   | "receivedAt";
 

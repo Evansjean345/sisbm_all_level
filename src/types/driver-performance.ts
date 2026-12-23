@@ -183,6 +183,8 @@ export interface DriverEvent {
   vehicleId: string;
   registration: string;
   geofenceName: string | null;
+  /** Adresse lisible du lieu (géocodage), `null` tant qu'elle n'est pas connue. */
+  address: string | null;
   speedKph: number | null;
   thresholdValue: number | null;
   actualValue: number | null;
