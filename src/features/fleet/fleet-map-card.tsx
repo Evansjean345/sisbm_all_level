@@ -55,7 +55,14 @@ interface FleetMapCardProps extends Omit<FleetMapProps, "basemap" | "onMapReady"
   onRefresh: () => void;
   /** Masque la recherche et les filtres (vue d'un seul véhicule). */
   compact?: boolean;
+  /** Désélectionne le véhicule suivi : toute la flotte réapparaît sur la carte. */
+  onClearSelection?: () => void;
   className?: string;
+}
+
+/** Texte cherché dans un véhicule : immatriculation, libellé, marque, modèle. */
+function matchesQuery(v: VehicleDetail, q: string): boolean {
+  return `${v.registration} ${v.label ?? ""} ${v.brand ?? ""} ${v.model ?? ""}`.toLowerCase().includes(q);
 }
 
 function osmLink(lat: number, lng: number) {
@@ -71,20 +78,23 @@ function LocationCard({
   vehicles,
   selected,
   onSelect,
+  onClearSelection,
+  query,
+  onQueryChange: setQuery,
   compact,
 }: {
   vehicles: VehicleDetail[];
   selected: VehicleDetail | null;
   onSelect?: (id: string) => void;
+  onClearSelection?: () => void;
+  query: string;
+  onQueryChange: (value: string) => void;
   compact?: boolean;
 }) {
-  const [query, setQuery] = useState("");
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return [];
-    return vehicles
-      .filter((v) => `${v.registration} ${v.label ?? ""} ${v.brand ?? ""} ${v.model ?? ""}`.toLowerCase().includes(q))
-      .slice(0, 6);
+    return vehicles.filter((v) => matchesQuery(v, q)).slice(0, 6);
   }, [query, vehicles]);
 
   const p = selected?.lastPosition;
@@ -157,6 +167,16 @@ function LocationCard({
               : "Abidjan, Côte d'Ivoire"}
           </span>
         </div>
+        {selected && onClearSelection && !compact ? (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button size="icon-sm" variant="ghost" onClick={onClearSelection} aria-label="Afficher toute la flotte">
+                <X />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Afficher toute la flotte</TooltipContent>
+          </Tooltip>
+        ) : null}
         {lat !== null && lng !== null ? (
           <div className="flex items-center gap-1">
             <Tooltip>
@@ -197,6 +217,7 @@ export function FleetMapCard({
   refreshing,
   onRefresh,
   compact = false,
+  onClearSelection,
   className,
   ...mapProps
 }: FleetMapCardProps) {
@@ -204,10 +225,13 @@ export function FleetMapCard({
   const [map, setMap] = useState<LeafletMap | null>(null);
   const [basemap, setBasemap] = useState<Basemap>("plan");
   const [fullscreen, setFullscreen] = useState(false);
-  // Tracés du véhicule suivi : trajet (historique) et trace dynamique (30 s, temps réel).
+  // Tracés du véhicule suivi : trajet (historique) et trace dynamique (60 s, temps réel).
   const [showHistory, setShowHistory] = useState(true);
   const [showLive, setShowLive] = useState(true);
   const liveTrail = useLiveTrail(mapProps.selectedId, showLive);
+  // Recherche : pendant la saisie, la carte ne montre que les véhicules trouvés ;
+  // un véhicule sélectionné (recherche, liste ou clic) est alors SEUL sur la carte.
+  const [query, setQuery] = useState("");
 
   useEffect(() => {
     const onChange = () => setFullscreen(document.fullscreenElement === cardRef.current);
@@ -221,7 +245,7 @@ export function FleetMapCard({
   }
 
   const counts = useMemo(() => {
-    const c: Record<FleetCategory, number> = { moving: 0, alert: 0, parked: 0, offline: 0 };
+    const c: Record<FleetCategory, number> = { moving: 0, parked: 0, offline: 0 };
     for (const v of allVehicles) c[CATEGORY_OF[fleetState(v)]]++;
     return c;
   }, [allVehicles]);
@@ -233,9 +257,16 @@ export function FleetMapCard({
   const selected = allVehicles.find((v) => v.id === mapProps.selectedId) ?? null;
   const active = allVehicles.length - counts.offline;
 
+  const recherche = query.trim().toLowerCase();
+  const mapVehicles = useMemo(() => {
+    if (mapProps.selectedId) return mapProps.vehicles.filter((v) => v.id === mapProps.selectedId);
+    if (recherche) return mapProps.vehicles.filter((v) => matchesQuery(v, recherche));
+    return mapProps.vehicles;
+  }, [mapProps.vehicles, mapProps.selectedId, recherche]);
+
   // Recentre la carte sur les véhicules du périmètre choisi (client, flotte).
-  const vehiclesRef = useRef(mapProps.vehicles);
-  vehiclesRef.current = mapProps.vehicles;
+  const vehiclesRef = useRef(mapVehicles);
+  vehiclesRef.current = mapVehicles;
   const perimetreCentre = useRef(focusKey);
   // biome-ignore lint/correctness/useExhaustiveDependencies: déclenché par le changement de périmètre uniquement
   useEffect(() => {
@@ -244,8 +275,15 @@ export function FleetMapCard({
     recenterOn(vehiclesRef.current);
   }, [focusKey]);
 
+  // Pendant la recherche (aucun véhicule suivi), la carte cadre les véhicules trouvés.
+  const trouves = mapProps.selectedId || !recherche ? "" : mapVehicles.map((v) => v.id).join(",");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: déclenché par le résultat de la recherche uniquement
+  useEffect(() => {
+    if (trouves) recenterOn(vehiclesRef.current);
+  }, [trouves, map]);
+
   function recenter() {
-    recenterOn(mapProps.vehicles);
+    recenterOn(mapVehicles);
   }
 
   function recenterOn(vehicles: VehicleDetail[]) {
@@ -285,6 +323,7 @@ export function FleetMapCard({
         <div className="relative size-full min-h-[420px] overflow-hidden rounded-lg border">
           <FleetMap
             {...mapProps}
+            vehicles={mapVehicles}
             track={showHistory ? mapProps.track : null}
             liveTrail={liveTrail}
             basemap={basemap}
@@ -293,7 +332,15 @@ export function FleetMapCard({
 
           {/* Haut gauche : recherche + fiche de localisation */}
           <div className="absolute top-3 left-3 z-10">
-            <LocationCard vehicles={allVehicles} selected={selected} onSelect={mapProps.onSelect} compact={compact} />
+            <LocationCard
+              vehicles={allVehicles}
+              selected={selected}
+              onSelect={mapProps.onSelect}
+              onClearSelection={onClearSelection}
+              query={query}
+              onQueryChange={setQuery}
+              compact={compact}
+            />
           </div>
 
           {/* Haut droite : catégorie de véhicule */}

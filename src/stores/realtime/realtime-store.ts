@@ -12,7 +12,7 @@ import type { DeviceStatusEvent, PositionEvent } from "@/lib/realtime/transmit";
  * (cf. `useLiveVehicles`). Une trame différée (Store & Forward) plus ancienne
  * que la valeur connue n'écrase jamais une position plus récente.
  *
- * Trace dynamique (`trail`) : positions des 30 dernières secondes du SEUL
+ * Trace dynamique (`trail`) : positions des 60 dernières secondes du SEUL
  * véhicule suivi, en mémoire uniquement (ni API, ni historique, ni stockage
  * du navigateur). Vidée dès que le suivi s'arrête.
  */
@@ -38,7 +38,7 @@ interface RealtimeState {
   lastEventAt: number | null;
   /** Nombre d'évènements reçus depuis l'ouverture (indicateur de l'en-tête). */
   received: number;
-  /** Trace dynamique du véhicule suivi (30 dernières secondes). */
+  /** Trace dynamique du véhicule suivi (60 dernières secondes). */
   trail: { vehicleId: string | null; points: readonly LiveTrailPoint[] };
 
   setStatus: (status: RealtimeStatus) => void;
@@ -47,7 +47,7 @@ interface RealtimeState {
   applyBatch: (positions: PositionEvent[], devices: DeviceStatusEvent[]) => void;
   /** Démarre (véhicule) ou arrête (`null`) la trace dynamique : la trace précédente est supprimée. */
   watchTrail: (vehicleId: string | null) => void;
-  /** Retire les points de plus de 30 secondes (le véhicule ne bouge plus). */
+  /** Retire les points de plus de 60 secondes (le véhicule ne bouge plus). */
   pruneTrail: (now: number) => void;
   reset: () => void;
 }

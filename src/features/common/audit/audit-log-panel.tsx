@@ -2,8 +2,9 @@
 
 import { useMemo, useState } from "react";
 
-import { Download, RefreshCw, RotateCcw, ScrollText } from "lucide-react";
+import { RefreshCw, RotateCcw, ScrollText } from "lucide-react";
 
+import { ExportMenu } from "@/components/export-menu";
 import { PaginationBar } from "@/components/pagination-bar";
 import { EmptyState, ErrorState, LoadingRows } from "@/components/query-state";
 import { Button } from "@/components/ui/button";
@@ -19,10 +20,13 @@ import {
 import { AuditLogDetailSheet } from "@/features/common/audit/audit-log-detail-sheet";
 import { AuditLogTable } from "@/features/common/audit/audit-log-table";
 import { useAuditActions, useAuditLogs } from "@/hooks/api/use-audit-logs";
-import { useGroupAuditLogs } from "@/hooks/api/use-groups";
+import { groupServiceOf, useGroupAuditLogs } from "@/hooks/api/use-groups";
 import { useOrganizationAuditLogs } from "@/hooks/api/use-organizations";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
-import { downloadCsv, formatDateTime } from "@/lib/format";
+import { fetchAllPages } from "@/lib/export/table-export";
+import { formatDateTime } from "@/lib/format";
+import { auditService } from "@/services/audit.service";
+import { organizationService } from "@/services/organization.service";
 import type { AuditLogEntry, AuditLogListParams, AuditResourceType } from "@/types/audit";
 import type { GroupKind } from "@/types/group";
 
@@ -130,21 +134,12 @@ export function AuditLogPanel({
     setPage(1);
   }
 
-  function exportCsv() {
-    downloadCsv(
-      `journal-audit-${new Date().toISOString().slice(0, 10)}.csv`,
-      entries.map((entry) => ({
-        horodatage: formatDateTime(entry.occurredAt),
-        action: entry.action,
-        action_libelle: auditActionLabel(entry.action),
-        ressource: auditResourceLabel(entry.resourceType),
-        identifiant_ressource: entry.resourceId ?? "",
-        acteur: auditActorLabel(entry),
-        email_acteur: entry.actorEmail ?? "",
-        adresse_ip: entry.actorIp ?? "",
-        organisation: entry.organizationId ?? "",
-      })),
-    );
+  // Export : TOUTES les entrées de la fenêtre avec les filtres de l'écran (200 par requête).
+  function fetchPage(p: number, n: number) {
+    const pageParams = { ...params, page: p, perPage: n };
+    if (source.scope === "organization") return organizationService.auditLogs(source.organizationId, pageParams);
+    if (source.scope === "group") return groupServiceOf(source.kind).auditLogs(source.groupId, pageParams);
+    return auditService.list(pageParams);
   }
 
   return (
@@ -164,10 +159,28 @@ export function AuditLogPanel({
             <RefreshCw data-icon="inline-start" className={query.isFetching ? "animate-spin" : undefined} />
             Actualiser
           </Button>
-          <Button variant="outline" size="sm" onClick={exportCsv} disabled={entries.length === 0}>
-            <Download data-icon="inline-start" />
-            Exporter
-          </Button>
+          <ExportMenu<AuditLogEntry>
+            title={title}
+            filename="journal-audit"
+            disabled={entries.length === 0}
+            filters={[
+              `${days} derniers jours`,
+              action === ALL ? "" : `Action : ${auditActionLabel(action)}`,
+              resourceType === ALL ? "" : `Ressource : ${auditResourceLabel(resourceType as AuditResourceType)}`,
+            ]}
+            getRows={() => fetchAllPages(fetchPage, 200)}
+            columns={[
+              { header: "Horodatage", value: (e) => e.occurredAt, format: "datetime", width: 18 },
+              { header: "Action", value: (e) => auditActionLabel(e.action), width: 30 },
+              { header: "Code de l'action", value: (e) => e.action, width: 30 },
+              { header: "Ressource", value: (e) => auditResourceLabel(e.resourceType), width: 18 },
+              { header: "Identifiant", value: (e) => e.resourceId ?? "", width: 38 },
+              { header: "Acteur", value: (e) => auditActorLabel(e), width: 22 },
+              { header: "E-mail de l'acteur", value: (e) => e.actorEmail ?? "", width: 26 },
+              { header: "Adresse IP", value: (e) => e.actorIp ?? "", width: 16 },
+              { header: "Organisation", value: (e) => e.organizationId ?? "", width: 38 },
+            ]}
+          />
         </CardAction>
       </CardHeader>
 

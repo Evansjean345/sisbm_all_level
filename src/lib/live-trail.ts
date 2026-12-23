@@ -3,11 +3,11 @@
  *  TRACE DYNAMIQUE — suivi en temps réel d'un véhicule
  * =========================================================================
  *
- * Trace verte des 30 DERNIÈRES SECONDES de déplacement du véhicule suivi,
+ * Trace verte des 60 DERNIÈRES SECONDES de déplacement du véhicule suivi,
  * construite à partir des positions GPS reçues en temps réel (SSE).
  *
  *   - Actualisation : à chaque nouvelle position GPS reçue.
- *   - Suppression   : automatique, les points de plus de 30 s disparaissent
+ *   - Suppression   : automatique, les points de plus de 60 s disparaissent
  *                     (à l'arrêt, la trace s'efface progressivement).
  *   - Persistance   : AUCUNE — mémoire du navigateur seulement : rien n'est
  *                     envoyé à l'API, ni enregistré dans l'historique des
@@ -20,8 +20,8 @@
 
 /** Paramètres fonctionnels de la trace dynamique. */
 export const LIVE_TRAIL = {
-  /** Durée maximale : 30 secondes. */
-  durationMs: 30 * 1000,
+  /** Durée maximale : 60 secondes. */
+  durationMs: 60 * 1000,
   /** Vert #00C853. */
   color: "#00C853",
   /** Épaisseur : 5 px. */
@@ -61,7 +61,7 @@ function validCoordinates(lat: number, lng: number): boolean {
   );
 }
 
-/** Retire les points de plus de 30 secondes. Même tableau si rien n'expire. */
+/** Retire les points de plus de 60 secondes. Même tableau si rien n'expire. */
 export function pruneLiveTrail(trail: readonly LiveTrailPoint[], now: number): readonly LiveTrailPoint[] {
   const cutoff = now - LIVE_TRAIL.durationMs;
   let first = 0;
@@ -71,7 +71,7 @@ export function pruneLiveTrail(trail: readonly LiveTrailPoint[], now: number): r
 
 /**
  * Ajoute les nouvelles positions GPS (dans l'ordre GPS) puis ne garde que les
- * 30 dernières secondes. Une position déjà connue, plus ancienne que le
+ * 60 dernières secondes. Une position déjà connue, plus ancienne que le
  * dernier point ou en différé est ignorée : la trace ne recule jamais.
  *
  * Plusieurs positions arrivent groupées (un rendu par seconde au plus) : leur

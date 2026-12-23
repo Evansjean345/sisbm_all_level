@@ -6,12 +6,13 @@ import { Award, Gauge, Medal, Settings2, ShieldAlert } from "lucide-react";
 import { CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts";
 import { toast } from "sonner";
 
+import { ExportMenu } from "@/components/export-menu";
 import { MetricCard, metricGridClass } from "@/components/metric-card";
 import { useOptionalAccess } from "@/components/providers/access-provider";
 import { EmptyState, ErrorState, LoadingRows } from "@/components/query-state";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { type ChartConfig, ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import {
   Dialog,
@@ -34,7 +35,7 @@ import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { DriverAvatar } from "@/features/driver/driver-avatar";
-import { DriverPicker, PeriodPicker, usePeriod } from "@/features/driver/workspace/driver-filters";
+import { DriverPicker, formatDuration, PeriodPicker, usePeriod } from "@/features/driver/workspace/driver-filters";
 import { DriverWorkspace } from "@/features/driver/workspace/driver-workspace";
 import {
   useDriverActivity,
@@ -45,7 +46,7 @@ import {
 } from "@/hooks/api/use-driver-performance";
 import { getErrorMessage } from "@/lib/axios";
 import { formatDate, formatNumber } from "@/lib/format";
-import type { DriverScorePoints, DriverScoreRules } from "@/types/driver-performance";
+import type { DriverRankingRow, DriverScorePoints, DriverScoreRules } from "@/types/driver-performance";
 
 const chartConfig = {
   score: { label: "Score de conduite", color: "var(--chart-1)" },
@@ -188,6 +189,31 @@ export function DriverPerformance() {
             <CardDescription>
               Du {formatDate(period.from)} au {formatDate(period.to)}.
             </CardDescription>
+            <CardAction>
+              <ExportMenu<DriverRankingRow>
+                title="Classement des conducteurs"
+                filename="classement-conducteurs"
+                disabled={rows.length === 0}
+                filters={[`Du ${formatDate(period.from)} au ${formatDate(period.to)}`]}
+                getRows={() => rows}
+                columns={[
+                  { header: "Rang", value: (r) => r.rank, width: 7 },
+                  { header: "Conducteur", value: (r) => r.driver.fullName, width: 24 },
+                  { header: "Matricule", value: (r) => r.driver.employeeCode ?? "", width: 12 },
+                  { header: "Organisation", value: (r) => r.driver.organization?.name ?? "", width: 22 },
+                  { header: "Note /100", value: (r) => r.score, width: 10 },
+                  { header: "Points", value: (r) => r.pointsTotal, width: 9 },
+                  { header: "Trajets", value: (r) => r.metrics.trips, width: 9 },
+                  { header: "Distance (km)", value: (r) => Math.round(r.metrics.distanceMeters / 100) / 10, width: 12 },
+                  { header: "Conduite", value: (r) => formatDuration(r.metrics.drivingSeconds), width: 11 },
+                  { header: "Excès de vitesse", value: (r) => r.metrics.overspeed, width: 12 },
+                  { header: "Stationnements prolongés", value: (r) => r.metrics.parkingProlonged, width: 14 },
+                  { header: "Hors horaires", value: (r) => r.metrics.scheduleViolations, width: 11 },
+                  { header: "Entrées de zone", value: (r) => r.metrics.geofenceEntries, width: 11 },
+                  { header: "Sorties de zone", value: (r) => r.metrics.geofenceExits, width: 11 },
+                ]}
+              />
+            </CardAction>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
             {ranking.isPending ? (

@@ -5,8 +5,9 @@ import { useState } from "react";
 import Link from "next/link";
 
 import { cn } from "cn";
-import { Download, RefreshCw, Search } from "lucide-react";
+import { RefreshCw, Search } from "lucide-react";
 
+import { ExportMenu } from "@/components/export-menu";
 import { PaginationBar } from "@/components/pagination-bar";
 import { EmptyState, ErrorState, LoadingRows } from "@/components/query-state";
 import { StatusBadge } from "@/components/status-badge";
@@ -19,7 +20,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { OrganizationFilter } from "@/features/common/organization/organization-select";
 import { useSmsHistory } from "@/hooks/api/use-notifications";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
-import { downloadCsv, formatDateTime, formatNumber } from "@/lib/format";
+import { fetchAllPages } from "@/lib/export/table-export";
+import { formatDateTime, formatNumber } from "@/lib/format";
+import { notificationService } from "@/services/notification.service";
 import {
   EMAIL_STATUSES,
   type EmailStatus,
@@ -71,24 +74,6 @@ export function SmsHistory() {
       setPage(1);
     };
 
-  function exporter() {
-    downloadCsv(
-      `sms-${new Date().toISOString().slice(0, 10)}.csv`,
-      rows.map((s) => ({
-        date: formatDateTime(s.sentAt ?? s.failedAt ?? s.queuedAt),
-        destinataire: s.recipientAddress,
-        compte: s.recipientUser?.fullName ?? "",
-        client: s.organization?.name ?? "",
-        type: libelleModele(s.templateCode),
-        message: s.body ?? "",
-        segments: s.segments,
-        statut: emailStatusMeta[s.status]?.label ?? s.status,
-        identifiant_twilio: s.providerMessageId ?? "",
-        erreur: s.errorMessage ?? "",
-      })),
-    );
-  }
-
   const onglets: Array<{ value: EmailStatus | typeof ALL; label: string; n: number | undefined }> = [
     { value: ALL, label: "Tous", n: total },
     ...EMAIL_STATUSES.filter((s) => s !== "cancelled" || (counts?.cancelled ?? 0) > 0).map((s) => ({
@@ -125,9 +110,43 @@ export function SmsHistory() {
           <Button variant="outline" size="sm" onClick={() => history.refetch()} disabled={history.isFetching}>
             <RefreshCw className={history.isFetching ? "animate-spin" : undefined} /> Actualiser
           </Button>
-          <Button variant="outline" size="sm" onClick={exporter} disabled={rows.length === 0}>
-            <Download /> Exporter
-          </Button>
+          <ExportMenu<SmsHistoryEntry>
+            title="Historique des SMS"
+            filename="sms"
+            disabled={rows.length === 0}
+            filters={[
+              status === ALL ? "" : `Statut : ${emailStatusMeta[status]?.label ?? status}`,
+              templateCode === ALL ? "" : `Type : ${libelleModele(templateCode)}`,
+              from || to ? `Période : ${from || "…"} → ${to || "…"}` : "",
+              recherche ? `Recherche : « ${recherche} »` : "",
+            ]}
+            getRows={() =>
+              fetchAllPages((p, n) =>
+                notificationService.smsHistory({
+                  status: status === ALL ? undefined : status,
+                  templateCode: templateCode === ALL ? undefined : templateCode,
+                  organizationId,
+                  search: recherche || undefined,
+                  from: from || undefined,
+                  to: to || undefined,
+                  page: p,
+                  perPage: n,
+                }),
+              )
+            }
+            columns={[
+              { header: "Date", value: (x) => x.sentAt ?? x.failedAt ?? x.queuedAt, format: "datetime", width: 18 },
+              { header: "Destinataire", value: (x) => x.recipientAddress, width: 16 },
+              { header: "Compte", value: (x) => x.recipientUser?.fullName ?? "", width: 20 },
+              { header: "Client", value: (x) => x.organization?.name ?? "", width: 22 },
+              { header: "Type", value: (x) => libelleModele(x.templateCode), width: 22 },
+              { header: "Message", value: (x) => x.body ?? "", width: 50 },
+              { header: "Segments", value: (x) => x.segments, width: 9 },
+              { header: "Statut", value: (x) => emailStatusMeta[x.status]?.label ?? x.status, width: 12 },
+              { header: "Identifiant Twilio", value: (x) => x.providerMessageId ?? "", width: 24 },
+              { header: "Erreur", value: (x) => x.errorMessage ?? "", width: 30 },
+            ]}
+          />
         </div>
       </div>
 

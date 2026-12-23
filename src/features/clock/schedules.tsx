@@ -17,6 +17,7 @@ import {
   Truck,
 } from "lucide-react";
 
+import { ExportMenu } from "@/components/export-menu";
 import { MetricCard, metricGridClass } from "@/components/metric-card";
 import { PageHeader } from "@/components/page-header";
 import { PaginationBar } from "@/components/pagination-bar";
@@ -37,7 +38,10 @@ import { WeekPreview } from "@/features/common/schedules/week-preview";
 import { weeklyHours } from "@/features/common/schedules/week-utils";
 import { useSchedules } from "@/hooks/api/use-schedules";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { fetchAllPages } from "@/lib/export/table-export";
 import { formatDate } from "@/lib/format";
+import { scheduleService } from "@/services/schedule.service";
+import { DAY_LABELS, type UsageSchedule, WEEK_ORDER } from "@/types/schedule";
 
 type ActiveFilter = "all" | "active" | "inactive";
 type ClockView = "calendriers" | "analyses";
@@ -80,18 +84,62 @@ export function Schedules({ organizationId: scoped }: { organizationId?: string 
   const flottes = rows.reduce((sum, s) => sum + (s.vehicleGroupsCount ?? 0), 0);
 
   const newButton = (
-    <Can permission="policy:write">
-      <Button onClick={() => setCreateOpen(true)}>
-        <Plus data-icon="inline-start" />
-        Nouveau calendrier
-      </Button>
-    </Can>
+    <>
+      <ExportMenu<UsageSchedule>
+        size="default"
+        title="Calendriers d'utilisation"
+        filename="calendriers"
+        disabled={rows.length === 0}
+        filters={[
+          active === "all" ? "" : active === "active" ? "Actifs seulement" : "Inactifs seulement",
+          debouncedSearch ? `Recherche : « ${debouncedSearch} »` : "",
+        ]}
+        getRows={() =>
+          fetchAllPages((p, n) =>
+            scheduleService.list({
+              search: debouncedSearch || undefined,
+              isActive: active === "all" ? undefined : active === "active",
+              organizationId,
+              page: p,
+              perPage: n,
+            }),
+          )
+        }
+        columns={[
+          { header: "Organisation", value: (c) => c.organization?.name ?? "", width: 22 },
+          { header: "Nom", value: (c) => c.name, width: 26 },
+          { header: "Description", value: (c) => c.description ?? "", width: 30 },
+          { header: "Fuseau", value: (c) => c.timezone, width: 16 },
+          { header: "Heures / semaine", value: (c) => weeklyHours(c.windows), width: 14 },
+          {
+            header: "Plages",
+            value: (c) =>
+              WEEK_ORDER.flatMap((d) =>
+                c.windows
+                  .filter((w) => w.dayOfWeek === d)
+                  .map((w) => `${DAY_LABELS[d].slice(0, 3)} ${w.startTime}–${w.endTime}`),
+              ).join(", "),
+            width: 48,
+          },
+          { header: "Véhicules", value: (c) => c.vehiclesCount ?? 0, width: 10 },
+          { header: "Flottes", value: (c) => c.vehicleGroupsCount ?? 0, width: 10 },
+          { header: "Actif", value: (c) => c.isActive, width: 8 },
+          { header: "Créé le", value: (c) => c.createdAt, format: "date", width: 12 },
+        ]}
+      />
+      <Can permission="policy:write">
+        <Button onClick={() => setCreateOpen(true)}>
+          <Plus data-icon="inline-start" />
+          Nouveau calendrier
+        </Button>
+      </Can>
+    </>
   );
 
   return (
     <div className="flex flex-col gap-4">
       {scoped ? (
-        <div className="flex justify-end">{newButton}</div>
+        <div className="flex justify-end gap-2">{newButton}</div>
       ) : (
         <PageHeader
           title="Gestion des horaires"

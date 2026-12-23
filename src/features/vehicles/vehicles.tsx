@@ -4,8 +4,9 @@ import { useState } from "react";
 
 import Link from "next/link";
 
-import { Download, Plus, RefreshCw, Search, ShieldCheck, Truck } from "lucide-react";
+import { Plus, RefreshCw, Search, ShieldCheck, Truck } from "lucide-react";
 
+import { ExportMenu } from "@/components/export-menu";
 import { PageHeader } from "@/components/page-header";
 import { PaginationBar } from "@/components/pagination-bar";
 import { Can } from "@/components/providers/access-provider";
@@ -20,10 +21,13 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { OrganizationCell, OrganizationFilter } from "@/features/common/organization/organization-select";
 import { VehicleFormDialog } from "@/features/vehicles/vehicle-form-dialog";
 import { VehicleRowActions } from "@/features/vehicles/vehicle-row-actions";
+import { useOrganizationLabel } from "@/hooks/api/use-organizations";
 import { useVehicles } from "@/hooks/api/use-vehicles";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
-import { downloadCsv, formatDate, formatNumber } from "@/lib/format";
-import { VEHICLE_STATUSES, type VehicleStatus } from "@/types/vehicle";
+import { fetchAllPages } from "@/lib/export/table-export";
+import { formatDate, formatNumber, toNumber } from "@/lib/format";
+import { vehicleService } from "@/services/vehicle.service";
+import { VEHICLE_STATUSES, type Vehicle, type VehicleStatus } from "@/types/vehicle";
 
 const ALL = "all";
 
@@ -46,27 +50,13 @@ export function Vehicles() {
 
   const rows = vehicles.data?.data ?? [];
 
-  /*
-  Export CSV : exporter les données au format CSV , format Excel
-  */
-  function exportCsv() {
-    downloadCsv(
-      `vehicules-${new Date().toISOString().slice(0, 10)}.csv`,
-      rows.map((v) => ({
-        organisation: v.organization?.name ?? "",
-        immatriculation: v.registration,
-        libelle: v.label ?? "",
-        marque: v.brand ?? "",
-        modele: v.model ?? "",
-        annee: v.year ?? "",
-        type: vehicleTypeLabels[v.vehicleType] ?? v.vehicleType,
-        statut: vehicleStatusMeta[v.status]?.label ?? v.status,
-        limite_kmh: formatNumber(v.speedLimitKph),
-        kilometrage: formatNumber(v.odometerKm),
-        immobilisation: v.immobilizationEnabled ? "oui" : "non",
-      })),
-    );
-  }
+  const organization = useOrganizationLabel(organizationId);
+  // Export : TOUTES les pages avec les filtres de l'écran (recherche, organisation, statut).
+  const filtres = {
+    search: debouncedSearch || undefined,
+    status: status === ALL ? undefined : status,
+    organizationId,
+  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -75,10 +65,32 @@ export function Vehicles() {
         description="Tous les véhicules de la plateforme : flotte, limites de vitesse et immobilisation à distance."
         actions={
           <>
-            <Button variant="outline" onClick={exportCsv} disabled={rows.length === 0}>
-              <Download data-icon="inline-start" />
-              Exporter
-            </Button>
+            <ExportMenu<Vehicle>
+              size="default"
+              title="Véhicules"
+              filename="vehicules"
+              disabled={rows.length === 0}
+              filters={[
+                organization ? `Organisation : ${organization.name}` : "",
+                status === ALL ? "" : `Statut : ${vehicleStatusMeta[status].label}`,
+                debouncedSearch ? `Recherche : « ${debouncedSearch} »` : "",
+              ]}
+              getRows={() => fetchAllPages((p, n) => vehicleService.list({ ...filtres, page: p, perPage: n }))}
+              columns={[
+                { header: "Organisation", value: (v) => v.organization?.name ?? "", width: 24 },
+                { header: "Immatriculation", value: (v) => v.registration, width: 16 },
+                { header: "Libellé", value: (v) => v.label ?? "", width: 20 },
+                { header: "Marque", value: (v) => v.brand ?? "", width: 14 },
+                { header: "Modèle", value: (v) => v.model ?? "", width: 14 },
+                { header: "Année", value: (v) => v.year, width: 8 },
+                { header: "Type", value: (v) => vehicleTypeLabels[v.vehicleType] ?? v.vehicleType, width: 14 },
+                { header: "Statut", value: (v) => vehicleStatusMeta[v.status]?.label ?? v.status, width: 12 },
+                { header: "Limite (km/h)", value: (v) => toNumber(v.speedLimitKph), width: 12 },
+                { header: "Kilométrage (km)", value: (v) => toNumber(v.odometerKm), width: 16 },
+                { header: "Immobilisation", value: (v) => v.immobilizationEnabled, width: 14 },
+                { header: "Créé le", value: (v) => v.createdAt, format: "date", width: 12 },
+              ]}
+            />
             <Can permission="vehicle:write">
               <Button onClick={() => setCreateOpen(true)}>
                 <Plus data-icon="inline-start" />

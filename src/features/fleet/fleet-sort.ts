@@ -47,8 +47,8 @@ export function fleetOrganizations(vehicles: readonly VehicleDetail[]): FleetOrg
   return [...map.values()].sort((a, b) => a.name.localeCompare(b.name, "fr"));
 }
 
-// Les alertes d'abord, puis les véhicules en activité, enfin ceux hors ligne.
-const STATE_RANK: Record<FleetState, number> = { alert: 0, moving: 1, idle: 2, stopped: 3, offline: 4, unknown: 5 };
+// Les véhicules en activité d'abord, enfin ceux hors ligne.
+const STATE_RANK: Record<FleetState, number> = { moving: 0, idle: 1, stopped: 2, offline: 3, unknown: 4 };
 
 const byRegistration = (a: VehicleDetail, b: VehicleDetail) =>
   a.registration.localeCompare(b.registration, "fr", { numeric: true });

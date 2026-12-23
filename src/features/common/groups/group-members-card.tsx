@@ -4,10 +4,11 @@ import { useState } from "react";
 
 import Link from "next/link";
 
-import { Download, Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { ExportMenu } from "@/components/export-menu";
 import { useOptionalAccess } from "@/components/providers/access-provider";
 import { EmptyState } from "@/components/query-state";
 import { Button } from "@/components/ui/button";
@@ -17,7 +18,7 @@ import type { GroupFamily } from "@/features/common/groups/group-family";
 import { GroupMembersPicker } from "@/features/common/groups/group-members-picker";
 import { useUnassignGroupMember } from "@/hooks/api/use-groups";
 import { getErrorMessage } from "@/lib/axios";
-import { downloadCsv, formatDateTime } from "@/lib/format";
+import { formatDateTime } from "@/lib/format";
 import type { GroupMember } from "@/types/group";
 
 /** Membres du groupe : ajout en lot, retrait à l'unité, export de la composition. */
@@ -40,17 +41,6 @@ export function GroupMembersCard({
   const unassign = useUnassignGroupMember(family.kind);
   const canWrite = useOptionalAccess()?.can(family.writePermission) ?? false;
 
-  function exportCsv() {
-    downloadCsv(
-      `${family.kind}-${groupName.toLowerCase().replaceAll(/\s+/g, "-")}.csv`,
-      members.map((member) => ({
-        identifiant: member.id,
-        etiquette: member.label,
-        ajoute_le: formatDateTime(member.addedAt),
-      })),
-    );
-  }
-
   return (
     <Card>
       <CardHeader className="border-b has-data-[slot=card-action]:grid-cols-1 md:has-data-[slot=card-action]:grid-cols-[1fr_auto]">
@@ -59,10 +49,21 @@ export function GroupMembersCard({
           {members.length} {members.length > 1 ? family.memberPlural : family.memberSingular} dans ce groupe.
         </CardDescription>
         <CardAction className="flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" onClick={exportCsv} disabled={members.length === 0}>
-            <Download data-icon="inline-start" />
-            Exporter
-          </Button>
+          <ExportMenu<GroupMember>
+            title={`${groupName} — membres`}
+            filename={`${family.kind.replace("_", "-")}-${groupName.toLowerCase().replaceAll(/\s+/g, "-")}`}
+            disabled={members.length === 0}
+            getRows={() => members}
+            columns={[
+              {
+                header: family.memberSingular.charAt(0).toUpperCase() + family.memberSingular.slice(1),
+                value: (m) => m.label,
+                width: 24,
+              },
+              { header: "Identifiant", value: (m) => m.id, width: 38 },
+              { header: "Ajouté le", value: (m) => m.addedAt, format: "datetime", width: 18 },
+            ]}
+          />
           {canWrite ? (
             <Button size="sm" onClick={() => setPickerOpen(true)}>
               <Plus data-icon="inline-start" />

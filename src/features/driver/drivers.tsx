@@ -5,8 +5,9 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
-import { Contact, Download, Plus, RefreshCw, Search, Truck, UsersRound, UserX } from "lucide-react";
+import { Contact, Plus, RefreshCw, Search, Truck, UsersRound, UserX } from "lucide-react";
 
+import { ExportMenu } from "@/components/export-menu";
 import { MetricCard, metricGridClass } from "@/components/metric-card";
 import { PaginationBar } from "@/components/pagination-bar";
 import { Can, useOptionalAccess } from "@/components/providers/access-provider";
@@ -26,8 +27,10 @@ import { licenseState } from "@/features/driver/license-state";
 import { DriverWorkspace } from "@/features/driver/workspace/driver-workspace";
 import { useDrivers } from "@/hooks/api/use-drivers";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
-import { downloadCsv, formatDate } from "@/lib/format";
-import { DRIVER_STATUSES, type DriverStatus, driverStatusMeta } from "@/types/driver";
+import { fetchAllPages } from "@/lib/export/table-export";
+import { formatDate } from "@/lib/format";
+import { driverService } from "@/services/driver.service";
+import { DRIVER_STATUSES, type Driver, type DriverStatus, driverStatusMeta } from "@/types/driver";
 
 const ALL = "all";
 
@@ -66,30 +69,44 @@ export function Drivers({ organizationId: scoped }: { organizationId?: string } 
   const rows = drivers.data?.data ?? [];
   const total = drivers.data?.meta.total ?? 0;
 
-  function exportCsv() {
-    downloadCsv(
-      `conducteurs-${new Date().toISOString().slice(0, 10)}.csv`,
-      rows.map((d) => ({
-        nom: d.fullName,
-        organisation: d.organization?.name ?? "vivier",
-        matricule: d.employeeCode ?? "",
-        telephone: d.phone ?? "",
-        email: d.email ?? "",
-        permis: d.licenseNumber ?? "",
-        categories: d.licenseCategories.join(" "),
-        permis_valable_jusqu_au: d.licenseExpiresOn ?? "",
-        vehicule: d.vehicle?.registration ?? "",
-        statut: driverStatusMeta[d.status]?.label ?? d.status,
-      })),
-    );
-  }
+  // Export : TOUTES les pages avec les filtres de l'écran.
+  const filtres = {
+    search: debouncedSearch || undefined,
+    status: status === ALL ? undefined : status,
+    organizationId,
+    withoutOrganization: !scoped && organization === NO_ORGANIZATION ? true : undefined,
+  };
 
   const headerActions = (
     <>
-      <Button variant="outline" onClick={exportCsv} disabled={rows.length === 0}>
-        <Download data-icon="inline-start" />
-        Exporter
-      </Button>
+      <ExportMenu<Driver>
+        size="default"
+        title="Conducteurs"
+        filename="conducteurs"
+        disabled={rows.length === 0}
+        filters={[
+          !scoped && organization === NO_ORGANIZATION ? "Vivier (sans organisation)" : "",
+          status === ALL ? "" : `Statut : ${driverStatusMeta[status].label}`,
+          debouncedSearch ? `Recherche : « ${debouncedSearch} »` : "",
+        ]}
+        getRows={() => fetchAllPages((p, n) => driverService.list({ ...filtres, page: p, perPage: n }))}
+        columns={[
+          { header: "Nom", value: (d) => d.fullName, width: 24 },
+          {
+            header: "Organisation",
+            value: (d) => d.organization?.name ?? (d.organizationId ? "" : "Vivier"),
+            width: 22,
+          },
+          { header: "Matricule", value: (d) => d.employeeCode ?? "", width: 12 },
+          { header: "Téléphone", value: (d) => d.phone ?? "", width: 16 },
+          { header: "E-mail", value: (d) => d.email ?? "", width: 26 },
+          { header: "N° de permis", value: (d) => d.licenseNumber ?? "", width: 16 },
+          { header: "Catégories", value: (d) => d.licenseCategories.join(" "), width: 12 },
+          { header: "Permis valable jusqu'au", value: (d) => d.licenseExpiresOn, format: "date", width: 14 },
+          { header: "Véhicule", value: (d) => d.vehicle?.registration ?? "", width: 14 },
+          { header: "Statut", value: (d) => driverStatusMeta[d.status]?.label ?? d.status, width: 12 },
+        ]}
+      />
       <Can permission="vehicle:write">
         <Button onClick={() => setCreateOpen(true)}>
           <Plus data-icon="inline-start" />

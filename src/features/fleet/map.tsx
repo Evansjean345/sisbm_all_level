@@ -53,7 +53,7 @@ export interface FleetMapProps {
   selectedId: string | null;
   onSelect?: (id: string) => void;
   track?: FleetMapTrack | null;
-  /** Trace dynamique du véhicule suivi : 30 dernières secondes, en mémoire seulement. */
+  /** Trace dynamique du véhicule suivi : 60 dernières secondes, en mémoire seulement. */
   liveTrail?: [number, number][];
   /** Point courant du rejeu (index dans track.points). */
   replayIndex?: number | null;

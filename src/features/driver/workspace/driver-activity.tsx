@@ -12,11 +12,12 @@ import {
   Timer,
 } from "lucide-react";
 
+import { ExportMenu } from "@/components/export-menu";
 import { MetricCard, metricGridClass } from "@/components/metric-card";
 import { EmptyState, ErrorState, LoadingRows } from "@/components/query-state";
-import { StatusBadge } from "@/components/status-badge";
 import {
   Card,
+  CardAction,
   CardContent,
   CardDescription,
   CardHeader,
@@ -30,6 +31,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { DriverEventsCard } from "@/features/driver/workspace/driver-events";
 import {
   DriverPicker,
   formatDuration,
@@ -38,29 +40,9 @@ import {
 } from "@/features/driver/workspace/driver-filters";
 import { DriverWorkspace } from "@/features/driver/workspace/driver-workspace";
 import { useDriverActivity } from "@/hooks/api/use-driver-performance";
-import { formatDateTime, formatNumber } from "@/lib/format";
-import {
-  type DriverEvent,
-  driverEventLabels,
-} from "@/types/driver-performance";
-
-const severityMeta: Record<
-  DriverEvent["severity"],
-  { label: string; tone: "neutral" | "warning" | "danger" }
-> = {
-  info: { label: "Info", tone: "neutral" },
-  warning: { label: "Attention", tone: "warning" },
-  critical: { label: "Critique", tone: "danger" },
-};
-
-function eventDetail(e: DriverEvent): string {
-  if (e.eventType === "overspeed" && e.actualValue !== null) {
-    return `${formatNumber(e.actualValue)} km/h${e.thresholdValue !== null ? ` (limite ${formatNumber(e.thresholdValue)} km/h)` : ""}`;
-  }
-  if (e.eventType === "parking_duration" && e.actualValue !== null)
-    return `${formatNumber(e.actualValue)} min à l'arrêt`;
-  return e.geofenceName ?? "—";
-}
+import { useDrivers } from "@/hooks/api/use-drivers";
+import { formatDate, formatDateTime, formatNumber } from "@/lib/format";
+import type { DriverTrip } from "@/types/driver-performance";
 
 /**
  * Activité d'un conducteur sur une période : trajets et événements de
@@ -76,6 +58,10 @@ export function DriverActivity() {
   });
   const a = activity.data;
   const m = a?.metrics;
+  // Même requête que le sélecteur (mise en cache) : nom du conducteur pour les exports.
+  const drivers = useDrivers({ page: 1, perPage: 100 });
+  const driverName = drivers.data?.data.find((d) => d.id === driverId)?.fullName;
+  const periodLabel = `Du ${formatDate(period.from)} au ${formatDate(period.to)}`;
 
   return (
     <DriverWorkspace view="activity">
@@ -173,6 +159,27 @@ export function DriverActivity() {
                 Les 200 plus récents de la période. Les adresses apparaissent
                 quelques instants après la fin du trajet.
               </CardDescription>
+              <CardAction>
+                <ExportMenu<DriverTrip>
+                  title="Trajets du conducteur"
+                  filename="trajets-conducteur"
+                  filters={[
+                    driverName ? `Conducteur : ${driverName}` : "",
+                    periodLabel,
+                  ]}
+                  getRows={() => a.trips}
+                  disabled={a.trips.length === 0}
+                  columns={[
+                    { header: "Départ", value: (t) => t.startedAt, format: "datetime", width: 18 },
+                    { header: "Véhicule", value: (t) => t.registration, width: 16 },
+                    { header: "Lieu de départ", value: (t) => t.startAddress ?? "", width: 40 },
+                    { header: "Lieu d'arrivée", value: (t) => t.endAddress ?? "", width: 40 },
+                    { header: "Distance (km)", value: (t) => t.distanceKm, width: 14 },
+                    { header: "Durée", value: (t) => formatDuration(t.durationSeconds), width: 12 },
+                    { header: "Vitesse max. (km/h)", value: (t) => t.maxSpeedKph, width: 18 },
+                  ]}
+                />
+              </CardAction>
             </CardHeader>
             <CardContent className="px-0">
               {a.trips.length === 0 ? (
@@ -226,61 +233,11 @@ export function DriverActivity() {
             </CardContent>
           </Card>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>Événements de conduite</CardTitle>
-              <CardDescription>
-                Excès de vitesse, stationnements prolongés, conduite hors
-                horaires, zones et points d'intérêt.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="px-0">
-              {a.events.length === 0 ? (
-                <p className="px-4 py-8 text-center text-muted-foreground text-sm">
-                  Aucun événement sur la période.
-                </p>
-              ) : (
-                <div className="overflow-x-auto">
-                  <Table className="min-w-[60rem] **:data-[slot='table-cell']:px-4 **:data-[slot='table-head']:px-4">
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Date</TableHead>
-                        <TableHead>Événement</TableHead>
-                        <TableHead>Véhicule</TableHead>
-                        <TableHead>Détail</TableHead>
-                        <TableHead>Lieu</TableHead>
-                        <TableHead>Gravité</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {a.events.map((e) => (
-                        <TableRow key={e.id}>
-                          <TableCell>{formatDateTime(e.occurredAt)}</TableCell>
-                          <TableCell className="font-medium">
-                            {driverEventLabels[e.eventType] ?? e.eventType}
-                          </TableCell>
-                          <TableCell>{e.registration}</TableCell>
-                          <TableCell className="max-w-72 whitespace-normal">
-                            {eventDetail(e)}
-                          </TableCell>
-                          <TableCell className="max-w-64 whitespace-normal">
-                            {e.address ?? "—"}
-                          </TableCell>
-                          <TableCell>
-                            <StatusBadge
-                              tone={severityMeta[e.severity]?.tone ?? "neutral"}
-                            >
-                              {severityMeta[e.severity]?.label ?? e.severity}
-                            </StatusBadge>
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-              )}
-            </CardContent>
-          </Card>
+          <DriverEventsCard
+            events={a.events}
+            driverName={driverName}
+            periodLabel={periodLabel}
+          />
         </>
       ) : null}
     </DriverWorkspace>

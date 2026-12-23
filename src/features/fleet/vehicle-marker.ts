@@ -42,7 +42,7 @@ export function vehicleIcon(
     createElement(VEHICLE_ICONS[type] ?? VEHICLE_ICONS.other, { size: 13, strokeWidth: 2.25 }),
   );
   const arrow =
-    heading === null || (state !== "moving" && state !== "alert")
+    heading === null || state !== "moving"
       ? ""
       : `<span class="flex size-4 items-center justify-center text-muted-foreground" style="transform:rotate(${roundedHeading}deg)"><svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor"><path d="M5 0 9 10 5 7.5 1 10z"/></svg></span>`;
 

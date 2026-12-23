@@ -5,8 +5,9 @@ import { useState } from "react";
 import Link from "next/link";
 
 import { cn } from "cn";
-import { Download, Paperclip, RefreshCw, Search } from "lucide-react";
+import { Paperclip, RefreshCw, Search } from "lucide-react";
 
+import { ExportMenu } from "@/components/export-menu";
 import { PaginationBar } from "@/components/pagination-bar";
 import { EmptyState, ErrorState, LoadingRows } from "@/components/query-state";
 import { StatusBadge } from "@/components/status-badge";
@@ -19,8 +20,16 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { OrganizationFilter } from "@/features/common/organization/organization-select";
 import { useEmailHistory } from "@/hooks/api/use-notifications";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
-import { downloadCsv, formatDateTime } from "@/lib/format";
-import { EMAIL_STATUSES, type EmailStatus, emailStatusMeta, emailTemplateLabels } from "@/types/notification";
+import { fetchAllPages } from "@/lib/export/table-export";
+import { formatDateTime } from "@/lib/format";
+import { notificationService } from "@/services/notification.service";
+import {
+  EMAIL_STATUSES,
+  type EmailHistoryEntry,
+  type EmailStatus,
+  emailStatusMeta,
+  emailTemplateLabels,
+} from "@/types/notification";
 
 const ALL = "all";
 
@@ -61,23 +70,6 @@ export function EmailHistory() {
       setPage(1);
     };
 
-  function exporter() {
-    downloadCsv(
-      `emails-${new Date().toISOString().slice(0, 10)}.csv`,
-      rows.map((e) => ({
-        date: formatDateTime(e.queuedAt),
-        client: e.organization?.name ?? "",
-        destinataire: e.recipientAddress,
-        objet: e.subject ?? "",
-        modele: e.templateCode ? (emailTemplateLabels[e.templateCode] ?? e.templateCode) : "",
-        statut: emailStatusMeta[e.status]?.label ?? e.status,
-        expediteur: e.sender ?? "",
-        pieces_jointes: e.attachments.join(" | "),
-        erreur: e.errorMessage ?? "",
-      })),
-    );
-  }
-
   const onglets: Array<{ value: EmailStatus | typeof ALL; label: string; n: number | undefined }> = [
     { value: ALL, label: "Tous", n: total },
     ...EMAIL_STATUSES.filter((s) => s !== "cancelled" || (counts?.cancelled ?? 0) > 0).map((s) => ({
@@ -114,9 +106,46 @@ export function EmailHistory() {
           <Button variant="outline" size="sm" onClick={() => history.refetch()} disabled={history.isFetching}>
             <RefreshCw className={history.isFetching ? "animate-spin" : undefined} /> Actualiser
           </Button>
-          <Button variant="outline" size="sm" onClick={exporter} disabled={rows.length === 0}>
-            <Download /> Exporter
-          </Button>
+          <ExportMenu<EmailHistoryEntry>
+            title="Historique des e-mails"
+            filename="emails"
+            disabled={rows.length === 0}
+            filters={[
+              status === ALL ? "" : `Statut : ${emailStatusMeta[status]?.label ?? status}`,
+              templateCode === ALL ? "" : `Modèle : ${emailTemplateLabels[templateCode] ?? templateCode}`,
+              from || to ? `Période : ${from || "…"} → ${to || "…"}` : "",
+              recherche ? `Recherche : « ${recherche} »` : "",
+            ]}
+            getRows={() =>
+              fetchAllPages((p, n) =>
+                notificationService.emailHistory({
+                  status: status === ALL ? undefined : status,
+                  templateCode: templateCode === ALL ? undefined : templateCode,
+                  organizationId,
+                  search: recherche || undefined,
+                  from: from || undefined,
+                  to: to || undefined,
+                  page: p,
+                  perPage: n,
+                }),
+              )
+            }
+            columns={[
+              { header: "Date", value: (x) => x.queuedAt, format: "datetime", width: 18 },
+              { header: "Client", value: (x) => x.organization?.name ?? "", width: 22 },
+              { header: "Destinataire", value: (x) => x.recipientAddress, width: 28 },
+              { header: "Objet", value: (x) => x.subject ?? "", width: 36 },
+              {
+                header: "Modèle",
+                value: (x) => (x.templateCode ? (emailTemplateLabels[x.templateCode] ?? x.templateCode) : ""),
+                width: 22,
+              },
+              { header: "Statut", value: (x) => emailStatusMeta[x.status]?.label ?? x.status, width: 12 },
+              { header: "Expéditeur", value: (x) => x.sender ?? "", width: 26 },
+              { header: "Pièces jointes", value: (x) => x.attachments.join(" | "), width: 26 },
+              { header: "Erreur", value: (x) => x.errorMessage ?? "", width: 30 },
+            ]}
+          />
         </div>
       </div>
 

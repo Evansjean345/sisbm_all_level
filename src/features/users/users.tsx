@@ -11,8 +11,9 @@ import {
   useTable,
 } from "@tanstack/react-table";
 import { cn } from "cn";
-import { Download, Grid, Plus, RefreshCw, Rows3, Search } from "lucide-react";
+import { Grid, Plus, RefreshCw, Rows3, Search } from "lucide-react";
 
+import { ExportMenu } from "@/components/export-menu";
 import { ErrorState } from "@/components/query-state";
 import { StatusBadge } from "@/components/status-badge";
 import { userStatusMeta } from "@/components/status-labels";
@@ -32,7 +33,8 @@ import { useRoles, useRolesMap } from "@/hooks/api/use-roles";
 import { useUsers } from "@/hooks/api/use-users";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { dataTableFeatures } from "@/lib/data-table-features";
-import { downloadCsv, formatDateTime } from "@/lib/format";
+import { fetchAllPages } from "@/lib/export/table-export";
+import { userService } from "@/services/user.service";
 import {
   USER_POPULATIONS,
   type User,
@@ -150,21 +152,17 @@ export function Users() {
 
   const visibleUsers = table.getRowModel().rows.map((row) => row.original);
 
-  function exportCsv() {
-    downloadCsv(
-      `utilisateurs-${population ?? "tous"}-${new Date().toISOString().slice(0, 10)}.csv`,
-      visibleUsers.map((u) => ({
-        organisation: u.organization?.name ?? "",
-        nom: u.fullName,
-        email: u.email,
-        telephone: u.phone ?? "",
-        role: u.role?.name ?? rolesMap.get(u.roleId)?.name ?? u.roleId,
-        statut: userStatusMeta[u.status].label,
-        derniere_connexion: formatDateTime(u.lastLoginAt, ""),
-        cree_le: formatDateTime(u.createdAt),
-      })),
-    );
-  }
+  // Export : TOUS les comptes avec les filtres et le tri de l'écran.
+  const filtres = {
+    status: status === ALL ? undefined : status,
+    organizationId,
+    roleId: roleId === ALL ? undefined : roleId,
+    search: recherche || undefined,
+    population,
+    distributorId: population === "end_clients" ? distributorId : undefined,
+    sortBy,
+    sortOrder: sortBy ? sortOrder : undefined,
+  } as const;
 
   return (
     <Card>
@@ -193,9 +191,27 @@ export function Users() {
           <Button variant="outline" size="sm" onClick={() => users.refetch()} disabled={users.isFetching}>
             <RefreshCw className={users.isFetching ? "animate-spin" : undefined} /> Actualiser
           </Button>
-          <Button variant="outline" size="sm" onClick={exportCsv} disabled={visibleUsers.length === 0}>
-            <Download /> Exporter
-          </Button>
+          <ExportMenu<User>
+            title={population ? userPopulationMeta[population].title : "Utilisateurs"}
+            filename={`utilisateurs-${population ?? "tous"}`}
+            disabled={visibleUsers.length === 0}
+            filters={[
+              status === ALL ? "" : `Statut : ${userStatusMeta[status].label}`,
+              roleId === ALL ? "" : `Rôle : ${rolesMap.get(roleId)?.name ?? ""}`,
+              recherche ? `Recherche : « ${recherche} »` : "",
+            ]}
+            getRows={() => fetchAllPages((p, n) => userService.list({ ...filtres, page: p, perPage: n }))}
+            columns={[
+              { header: "Organisation", value: (u) => u.organization?.name ?? "", width: 22 },
+              { header: "Nom", value: (u) => u.fullName, width: 24 },
+              { header: "E-mail", value: (u) => u.email, width: 28 },
+              { header: "Téléphone", value: (u) => u.phone ?? "", width: 16 },
+              { header: "Rôle", value: (u) => u.role?.name ?? rolesMap.get(u.roleId)?.name ?? u.roleId, width: 18 },
+              { header: "Statut", value: (u) => userStatusMeta[u.status].label, width: 12 },
+              { header: "Dernière connexion", value: (u) => u.lastLoginAt, format: "datetime", width: 18 },
+              { header: "Créé le", value: (u) => u.createdAt, format: "date", width: 12 },
+            ]}
+          />
           <Button size="sm" onClick={() => setCreateOpen(true)}>
             <Plus /> Ajouter
           </Button>

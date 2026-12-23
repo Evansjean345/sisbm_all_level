@@ -4,8 +4,9 @@ import { useState } from "react";
 
 import Link from "next/link";
 
-import { Download, Plus, RefreshCw, Search } from "lucide-react";
+import { Plus, RefreshCw, Search } from "lucide-react";
 
+import { ExportMenu } from "@/components/export-menu";
 import { MetricCard, metricGridClass } from "@/components/metric-card";
 import { PageHeader } from "@/components/page-header";
 import { PaginationBar } from "@/components/pagination-bar";
@@ -20,9 +21,11 @@ import type { GroupFamily } from "@/features/common/groups/group-family";
 import { GroupFormDialog } from "@/features/common/groups/group-form-dialog";
 import { GroupRowActions } from "@/features/common/groups/group-row-actions";
 import { OrganizationCell, OrganizationFilter } from "@/features/common/organization/organization-select";
-import { useGroups } from "@/hooks/api/use-groups";
+import { groupServiceOf, useGroups } from "@/hooks/api/use-groups";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
-import { downloadCsv, formatDate } from "@/lib/format";
+import { fetchAllPages } from "@/lib/export/table-export";
+import { formatDate } from "@/lib/format";
+import type { Group } from "@/types/group";
 
 /**
  * Liste des groupes d'une famille.
@@ -51,19 +54,6 @@ export function GroupsScreen({ family }: { family: GroupFamily }) {
   const assigned = rows.reduce((sum, group) => sum + group.membersCount, 0);
   const empties = rows.filter((group) => group.membersCount === 0).length;
 
-  function exportCsv() {
-    downloadCsv(
-      `${family.kind}-${new Date().toISOString().slice(0, 10)}.csv`,
-      rows.map((group) => ({
-        nom: group.name,
-        description: group.description ?? "",
-        couleur: group.color ?? "",
-        effectif: group.membersCount,
-        cree_le: formatDate(group.createdAt),
-      })),
-    );
-  }
-
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
@@ -71,10 +61,31 @@ export function GroupsScreen({ family }: { family: GroupFamily }) {
         description={family.description}
         actions={
           <>
-            <Button variant="outline" onClick={exportCsv} disabled={rows.length === 0}>
-              <Download data-icon="inline-start" />
-              Exporter
-            </Button>
+            <ExportMenu<Group>
+              size="default"
+              title={family.title}
+              filename={family.kind.replace("_", "-")}
+              disabled={rows.length === 0}
+              filters={[debouncedSearch ? `Recherche : « ${debouncedSearch} »` : ""]}
+              getRows={() =>
+                fetchAllPages((p, n) =>
+                  groupServiceOf(family.kind).list({
+                    search: debouncedSearch || undefined,
+                    organizationId,
+                    page: p,
+                    perPage: n,
+                  }),
+                )
+              }
+              columns={[
+                { header: "Organisation", value: (g) => g.organization?.name ?? "", width: 22 },
+                { header: "Nom", value: (g) => g.name, width: 26 },
+                { header: "Description", value: (g) => g.description ?? "", width: 36 },
+                { header: "Couleur", value: (g) => g.color ?? "", width: 10 },
+                { header: "Effectif", value: (g) => g.membersCount, width: 10 },
+                { header: "Créé le", value: (g) => g.createdAt, format: "date", width: 12 },
+              ]}
+            />
             <Can permission={family.writePermission}>
               {" "}
               <Button onClick={() => setCreateOpen(true)}>

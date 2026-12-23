@@ -8,6 +8,7 @@ import { CalendarClock, CarFront, History, MoreVertical, Pencil, Plus, Trash2, U
 import { toast } from "sonner";
 
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { ExportMenu } from "@/components/export-menu";
 import { MetricCard, metricGridClass } from "@/components/metric-card";
 import { PaginationBar } from "@/components/pagination-bar";
 import { useOptionalAccess } from "@/components/providers/access-provider";
@@ -47,7 +48,9 @@ import {
 } from "@/hooks/api/use-driver-performance";
 import { useDrivers } from "@/hooks/api/use-drivers";
 import { getErrorMessage } from "@/lib/axios";
+import { fetchAllPages } from "@/lib/export/table-export";
 import { formatDate } from "@/lib/format";
+import { driverPerformanceService } from "@/services/driver-performance.service";
 import {
   DRIVER_ASSIGNMENT_STATES,
   type DriverAssignment,
@@ -154,6 +157,34 @@ export function DriverAssignments() {
                 </SelectGroup>
               </SelectContent>
             </Select>
+            <ExportMenu<DriverAssignment>
+              title="Affectations des conducteurs"
+              filename="affectations-conducteurs"
+              disabled={rows.length === 0}
+              filters={[state === ALL ? "" : `État : ${driverAssignmentStateMeta[state].label}`]}
+              getRows={() =>
+                fetchAllPages((p, n) =>
+                  driverPerformanceService.assignments({
+                    state: state === ALL ? undefined : state,
+                    organizationId,
+                    page: p,
+                    perPage: n,
+                  }),
+                )
+              }
+              columns={[
+                { header: "Conducteur", value: (a) => a.driver.fullName, width: 24 },
+                { header: "Matricule", value: (a) => a.driver.employeeCode ?? "", width: 12 },
+                { header: "Organisation", value: (a) => a.organization?.name ?? "", width: 22 },
+                { header: "Véhicule", value: (a) => a.vehicle.registration, width: 14 },
+                { header: "Libellé du véhicule", value: (a) => a.vehicle.label ?? "", width: 18 },
+                { header: "Type", value: (a) => driverAssignmentKindLabels[a.kind], width: 14 },
+                { header: "Début", value: (a) => a.startsOn, format: "date", width: 12 },
+                { header: "Fin", value: (a) => a.endsOn ?? "Sans fin", format: "date", width: 12 },
+                { header: "État", value: (a) => driverAssignmentStateMeta[a.state].label, width: 12 },
+                { header: "Créée le", value: (a) => a.createdAt, format: "date", width: 12 },
+              ]}
+            />
           </CardAction>
         </CardHeader>
         <CardContent className="px-0">

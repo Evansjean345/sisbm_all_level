@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { type ColumnFiltersState, type PaginationState, useTable } from "@tanstack/react-table";
 import { Info, RefreshCw, Search } from "lucide-react";
 
+import { ExportMenu } from "@/components/export-menu";
 import { ErrorState, LoadingRows } from "@/components/query-state";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -69,10 +70,25 @@ export function Roles() {
           <h1 className="text-3xl tracking-tight">Rôles et permissions</h1>
           <p className="text-muted-foreground text-sm">Niveaux d'accès disponibles dans votre organisation.</p>
         </div>
-        <Button size="sm" variant="outline" onClick={() => roles.refetch()} disabled={roles.isFetching}>
-          <RefreshCw data-icon="inline-start" className={roles.isFetching ? "animate-spin" : undefined} />
-          Actualiser
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button size="sm" variant="outline" onClick={() => roles.refetch()} disabled={roles.isFetching}>
+            <RefreshCw data-icon="inline-start" className={roles.isFetching ? "animate-spin" : undefined} />
+            Actualiser
+          </Button>
+          <ExportMenu<RoleRow>
+            title="Rôles et permissions"
+            filename="roles"
+            disabled={rows.length === 0}
+            getRows={() => table.getFilteredRowModel().rows.map((r) => r.original)}
+            columns={[
+              { header: "Rôle", value: (r) => r.name, width: 24 },
+              { header: "Code", value: (r) => r.code, width: 18 },
+              { header: "Type", value: (r) => r.group, width: 18 },
+              { header: "Utilisateurs", value: (r) => r.usersCount, width: 12 },
+              { header: "Permissions", value: (r) => r.permissions.join(", "), width: 80 },
+            ]}
+          />
+        </div>
       </div>
 
       <Tabs className="h-full gap-4" defaultValue="roles">

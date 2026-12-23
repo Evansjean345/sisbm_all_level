@@ -4,8 +4,9 @@ import { useState } from "react";
 
 import Link from "next/link";
 
-import { Building2, Download, Network, Plus, PowerOff, RefreshCw, Search } from "lucide-react";
+import { Building2, Network, Plus, PowerOff, RefreshCw, Search } from "lucide-react";
 
+import { ExportMenu } from "@/components/export-menu";
 import { MetricCard, metricGridClass } from "@/components/metric-card";
 import { PageHeader } from "@/components/page-header";
 import { PaginationBar } from "@/components/pagination-bar";
@@ -27,7 +28,9 @@ import {
 import { OrganizationRowActions } from "@/features/entreprises/organization-row-actions";
 import { useOrganizations } from "@/hooks/api/use-organizations";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
-import { downloadCsv, formatDate } from "@/lib/format";
+import { fetchAllPages } from "@/lib/export/table-export";
+import { formatDate } from "@/lib/format";
+import { organizationService } from "@/services/organization.service";
 import type { Organization } from "@/types/organization";
 
 const ALL = "all";
@@ -66,23 +69,14 @@ export function Organizations() {
   const total = organizations.data?.meta.total ?? 0;
   const inactive = rows.filter((organization) => !organization.isActive).length;
 
-  function exportCsv() {
-    downloadCsv(
-      `entreprises-${new Date().toISOString().slice(0, 10)}.csv`,
-      rows.map((organization) => ({
-        code: organization.code,
-        nom: organization.name,
-        type: ORGANIZATION_KIND_LABELS[kindOf(organization)],
-        distribution: organizationLinkLabel(organization),
-        email: organization.contactEmail ?? "",
-        telephone: organization.contactPhone ?? "",
-        pays: organization.countryCode ?? "",
-        fuseau: organization.timezone,
-        statut: organization.isActive ? "active" : "inactive",
-        creee_le: formatDate(organization.createdAt),
-      })),
-    );
-  }
+  // Export : TOUTES les pages avec les filtres de l'écran.
+  const filtres = {
+    search: debouncedSearch || undefined,
+    isActive: activity === ALL ? undefined : activity === "active",
+    kind: kindParam(kind, distributor),
+    distributorId: distributor !== ALL ? distributor : undefined,
+    direct: distributor === ALL && kind === "direct" ? true : undefined,
+  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -91,10 +85,33 @@ export function Organizations() {
         description="Distributeurs et clients finaux : création, rattachement d'un client final à son distributeur, comptes."
         actions={
           <>
-            <Button variant="outline" onClick={exportCsv} disabled={rows.length === 0}>
-              <Download data-icon="inline-start" />
-              Exporter
-            </Button>
+            <ExportMenu<Organization>
+              size="default"
+              title="Entreprises"
+              filename="entreprises"
+              disabled={rows.length === 0}
+              filters={[
+                kind === ALL ? "" : `Type : ${kind === "direct" ? "Clients directs" : ORGANIZATION_KIND_LABELS[kind]}`,
+                distributor === ALL
+                  ? ""
+                  : `Distributeur : ${distributors.find((d) => d.id === distributor)?.name ?? ""}`,
+                activity === ALL ? "" : `Statut : ${activity === "active" ? "Active" : "Inactive"}`,
+                debouncedSearch ? `Recherche : « ${debouncedSearch} »` : "",
+              ]}
+              getRows={() => fetchAllPages((p, n) => organizationService.list({ ...filtres, page: p, perPage: n }))}
+              columns={[
+                { header: "Code", value: (o) => o.code, width: 14 },
+                { header: "Nom", value: (o) => o.name, width: 28 },
+                { header: "Type", value: (o) => ORGANIZATION_KIND_LABELS[kindOf(o)], width: 16 },
+                { header: "Distribution", value: (o) => organizationLinkLabel(o), width: 24 },
+                { header: "E-mail", value: (o) => o.contactEmail ?? "", width: 26 },
+                { header: "Téléphone", value: (o) => o.contactPhone ?? "", width: 16 },
+                { header: "Pays", value: (o) => o.countryCode ?? "", width: 8 },
+                { header: "Fuseau", value: (o) => o.timezone, width: 16 },
+                { header: "Statut", value: (o) => (o.isActive ? "Active" : "Inactive"), width: 10 },
+                { header: "Créée le", value: (o) => o.createdAt, format: "date", width: 12 },
+              ]}
+            />
             <Button onClick={() => setCreateOpen(true)}>
               <Plus data-icon="inline-start" />
               Nouvelle entreprise

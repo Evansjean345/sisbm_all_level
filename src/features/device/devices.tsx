@@ -4,8 +4,9 @@ import { useMemo, useState } from "react";
 
 import Link from "next/link";
 
-import { Cpu, Download, FolderPlus, Grid2X2, List } from "lucide-react";
+import { Cpu, FolderPlus, Grid2X2, List } from "lucide-react";
 
+import { ExportMenu } from "@/components/export-menu";
 import { PaginationBar } from "@/components/pagination-bar";
 import { Can } from "@/components/providers/access-provider";
 import { EmptyState, ErrorState, LoadingRows } from "@/components/query-state";
@@ -19,7 +20,8 @@ import { type DeviceSort, DeviceToolbar } from "@/features/device/device-toolbar
 import { InUseSection } from "@/features/device/in-use-section";
 import { useDevices } from "@/hooks/api/use-devices";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
-import { downloadCsv, formatDateTime } from "@/lib/format";
+import { fetchAllPages } from "@/lib/export/table-export";
+import { deviceService } from "@/services/device.service";
 import type { Device, DeviceStatus } from "@/types/device";
 
 export type DeviceView = "grid" | "list";
@@ -67,24 +69,13 @@ export function Devices({ view }: { view: DeviceView }) {
     };
   }
 
-  function exportCsv() {
-    downloadCsv(
-      `trackers-${new Date().toISOString().slice(0, 10)}.csv`,
-      rows.map((d) => ({
-        organisation: d.organization?.name ?? "",
-        imei: d.imei,
-        fabricant: d.manufacturer,
-        modele: d.model,
-        relais: d.hasRelay ? "oui" : "non",
-        sim: d.simMsisdn ?? "",
-        statut: deviceStatusMeta[d.status]?.label ?? d.status,
-        flespi_device_id: d.flespiDeviceId ?? "",
-        flespi_ident: d.flespiIdent ?? "",
-        canal: d.flespiChannelId ?? "",
-        enregistre_le: formatDateTime(d.createdAt),
-      })),
-    );
-  }
+  // Export : TOUTES les pages avec les filtres de l'écran, dans l'ordre de tri choisi.
+  const filtres = {
+    search: effectiveSearch,
+    status: status === "all" ? undefined : status,
+    unassigned: unassigned || undefined,
+    organizationId,
+  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -102,10 +93,35 @@ export function Devices({ view }: { view: DeviceView }) {
               Nouveau tracker
             </Button>
           </Can>
-          <Button onClick={exportCsv} disabled={rows.length === 0}>
-            <Download data-icon="inline-start" />
-            Exporter la liste
-          </Button>
+          <ExportMenu<Device>
+            size="default"
+            title="Trackers"
+            filename="trackers"
+            disabled={rows.length === 0}
+            filters={[
+              status === "all" ? "" : `Statut : ${deviceStatusMeta[status]?.label ?? status}`,
+              unassigned ? "Non montés seulement" : "",
+              effectiveSearch ? `Recherche : « ${effectiveSearch} »` : "",
+            ]}
+            getRows={async () =>
+              sortDevices(await fetchAllPages((p, n) => deviceService.list({ ...filtres, page: p, perPage: n })), sort)
+            }
+            columns={[
+              { header: "Organisation", value: (d) => d.organization?.name ?? "", width: 22 },
+              { header: "IMEI", value: (d) => d.imei, width: 18 },
+              { header: "N° de série", value: (d) => d.serialNumber ?? "", width: 14 },
+              { header: "Fabricant", value: (d) => d.manufacturer, width: 14 },
+              { header: "Modèle", value: (d) => d.model, width: 14 },
+              { header: "Relais", value: (d) => d.hasRelay, width: 8 },
+              { header: "SIM", value: (d) => d.simMsisdn ?? "", width: 16 },
+              { header: "Opérateur", value: (d) => d.simOperator ?? "", width: 12 },
+              { header: "Statut", value: (d) => deviceStatusMeta[d.status]?.label ?? d.status, width: 12 },
+              { header: "Dernière trame", value: (d) => d.lastSeenAt ?? null, format: "datetime", width: 18 },
+              { header: "flespi device", value: (d) => d.flespiDeviceId, width: 12 },
+              { header: "Canal flespi", value: (d) => d.flespiChannelId, width: 12 },
+              { header: "Enregistré le", value: (d) => d.createdAt, format: "date", width: 14 },
+            ]}
+          />
         </div>
       </div>
 

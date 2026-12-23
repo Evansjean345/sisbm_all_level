@@ -8,7 +8,7 @@ interface LiveTrailTogglesProps {
   /** Trajet de la période choisie (historique des déplacements). */
   showHistory: boolean;
   onShowHistoryChange: (value: boolean) => void;
-  /** Trace dynamique : 30 dernières secondes, temps réel. */
+  /** Trace dynamique : 60 dernières secondes, temps réel. */
   showLive: boolean;
   onShowLiveChange: (value: boolean) => void;
   /** Points actuellement dans la trace dynamique. */

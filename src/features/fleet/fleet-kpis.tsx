@@ -38,14 +38,13 @@ export function FleetKpis({
   const states = vehicles.map((v) => fleetState(v));
   const count = (pred: (s: (typeof states)[number]) => boolean) => states.filter(pred).length;
   const inService = count((s) => CATEGORY_OF[s] !== "offline");
-  const moving = count((s) => s === "moving" || s === "alert");
-  const overspeed = count((s) => s === "alert");
+  const moving = count((s) => s === "moving");
   const idle = count((s) => s === "idle");
   const stopped = count((s) => s === "stopped");
   const offline = count((s) => s === "offline");
   const noPosition = count((s) => s === "unknown");
   const movingSpeeds = vehicles
-    .filter((_, i) => states[i] === "moving" || states[i] === "alert")
+    .filter((_, i) => states[i] === "moving")
     .map((v) => toNumber(v.lastPosition?.speedKph) ?? 0);
   const avgSpeed = movingSpeeds.length ? movingSpeeds.reduce((a, b) => a + b, 0) / movingSpeeds.length : null;
   const operational = total > 0 ? Math.round((inService / total) * 100) : 0;
@@ -65,13 +64,7 @@ export function FleetKpis({
           icon={Navigation}
           label="Véhicules en déplacement"
           value={moving}
-          hint={
-            overspeed > 0 ? (
-              <Hint dot="bg-amber-500">{overspeed} en survitesse</Hint>
-            ) : (
-              <Hint dot="bg-emerald-500">Temps réel</Hint>
-            )
-          }
+          hint={<Hint dot="bg-emerald-500">Temps réel</Hint>}
         />
       </div>
       <div className="rounded-lg shadow-lg hover:cursor-pointer xl:hover:scale-95 transition-all bg-[#0E508D]">

@@ -11,12 +11,10 @@ import { useOptionalAccess } from "@/components/providers/access-provider";
 import { ErrorState } from "@/components/query-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { FleetAlerts } from "@/features/fleet/fleet-alerts";
 import { FleetKpis } from "@/features/fleet/fleet-kpis";
 import { FleetMapCard, type TypeFilter } from "@/features/fleet/fleet-map-card";
 import { FleetQuickLinks } from "@/features/fleet/fleet-quick-links";
@@ -30,7 +28,7 @@ import {
   organizationKey,
   sortVehicles,
 } from "@/features/fleet/fleet-sort";
-import { CATEGORY_OF, deriveAlerts, type FleetCategory, fleetState } from "@/features/fleet/fleet-state";
+import { CATEGORY_OF, type FleetCategory, fleetState } from "@/features/fleet/fleet-state";
 import { FleetVehicleList } from "@/features/fleet/fleet-vehicle-list";
 import { REPLAY_IDLE, type ReplayState } from "@/features/fleet/trip-replay";
 import { type TrackPeriod, useTrackRange } from "@/features/fleet/use-track-range";
@@ -67,7 +65,6 @@ export function Fleet({ vehicleId }: FleetProps) {
   const [replay, setReplay] = useState<ReplayState>(REPLAY_IDLE);
   const [typeFilter, setTypeFilter] = useState<TypeFilter>("all");
   const [hidden, setHidden] = useState<Set<FleetCategory>>(() => new Set());
-  const [sideTab, setSideTab] = useState<"alerts" | "vehicles">("alerts");
   const [sort, setSort] = useState<FleetSort>("organization");
   // Périmètre affiché : dans l'URL (?org=…&fleet=…) pour pouvoir partager la vue.
   const platform = useOptionalAccess()?.isPlatform ?? false;
@@ -95,7 +92,7 @@ export function Fleet({ vehicleId }: FleetProps) {
   const allVehicles = useLiveVehicles(fetchedVehicles);
 
   const organizations = useMemo(() => fleetOrganizations(allVehicles), [allVehicles]);
-  // Véhicules du périmètre (client, puis flotte) : base des KPI, des alertes, de la légende et de la carte.
+  // Véhicules du périmètre (client, puis flotte) : base des KPI, de la légende et de la carte.
   const inScope = useCallback(
     (v: VehicleDetail) =>
       (orgFilter === ALL_ORGANIZATIONS || organizationKey(v) === orgFilter) &&
@@ -120,7 +117,6 @@ export function Fleet({ vehicleId }: FleetProps) {
     [allVehicles, inScope, typeFilter, hidden, selectedId, sort],
   );
 
-  const alerts = useMemo(() => deriveAlerts(orgVehicles), [orgVehicles]);
   const selected = allVehicles.find((v) => v.id === selectedId) ?? null;
 
   const range = useTrackRange(period, day);
@@ -272,6 +268,7 @@ export function Fleet({ vehicleId }: FleetProps) {
           focusKey={`${orgFilter}:${fleetFilter}:${fleetMembers ? "ok" : "…"}`}
           selectedId={selectedId}
           onSelect={(id) => select(id)}
+          onClearSelection={single ? undefined : () => select(null)}
           track={trackData}
           replayIndex={replay.index}
           selectedHeading={lastHeading}
@@ -287,29 +284,14 @@ export function Fleet({ vehicleId }: FleetProps) {
           <Card className="min-h-0 gap-3 xl:h-full">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                {sideTab === "alerts" ? "Alertes en direct" : "Véhicules"}
-                <Badge
-                  variant={sideTab === "alerts" && alerts.length > 0 ? "destructive" : "secondary"}
-                  className="rounded-full"
-                >
-                  {sideTab === "alerts" ? alerts.length : visibleVehicles.length}
+                Véhicules
+                <Badge variant="secondary" className="rounded-full">
+                  {visibleVehicles.length}
                 </Badge>
               </CardTitle>
-              <CardAction>
-                <Tabs value={sideTab} onValueChange={(v) => setSideTab(v as "alerts" | "vehicles")}>
-                  <TabsList>
-                    <TabsTrigger value="alerts" className="text-xs">
-                      Alertes
-                    </TabsTrigger>
-                    <TabsTrigger value="vehicles" className="text-xs">
-                      Véhicules
-                    </TabsTrigger>
-                  </TabsList>
-                </Tabs>
-              </CardAction>
             </CardHeader>
             <CardContent className="flex min-h-0 flex-1 flex-col gap-2 px-0">
-              {sideTab === "vehicles" && !fleet.isPending && !fleet.isError ? (
+              {!fleet.isPending && !fleet.isError ? (
                 <div className="flex items-center justify-between gap-2 px-4">
                   <span className="text-muted-foreground text-xs">{scopeLabel}</span>
                   <Select value={sort} onValueChange={(v) => setSort(v as FleetSort)}>
@@ -340,8 +322,6 @@ export function Fleet({ vehicleId }: FleetProps) {
                     </div>
                   ) : fleet.isError ? (
                     <ErrorState error={fleet.error} onRetry={fleet.refetch} />
-                  ) : sideTab === "alerts" ? (
-                    <FleetAlerts alerts={alerts} onSelect={(id) => select(id)} />
                   ) : (
                     <FleetVehicleList
                       vehicles={visibleVehicles}
