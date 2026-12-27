@@ -30,7 +30,7 @@ export function useCurrentUser() {
 
 /** Niveau d'un utilisateur courant tel que renvoyé par `/auth/me`. */
 export function levelOfUser(user: CurrentUser): AccessLevel {
-  return levelOf({ roleCode: user.role?.code, permissions: user.isPlatform ? ["*"] : user.permissions });
+  return levelOf({ roleCode: user.role?.code, permissions: user.permissions, isPlatform: user.isPlatform });
 }
 
 /**

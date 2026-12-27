@@ -1,6 +1,6 @@
 "use client";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Eye, MoreVertical } from "lucide-react";
+import { Eye, MoreVertical, Pencil, Trash2 } from "lucide-react";
 
 import { permissionLabel } from "@/components/status-labels";
 import { Badge } from "@/components/ui/badge";
@@ -10,12 +10,20 @@ import {
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { RoleRow } from "@/features/roles/roles-table/data";
 import type { DataTableFeatures } from "@/lib/data-table-features";
 
-export function getRolesColumns(onView: (role: RoleRow) => void): ColumnDef<DataTableFeatures, RoleRow>[] {
+export interface RoleRowActions {
+  onView: (role: RoleRow) => void;
+  /** Absent : le compte ne peut pas modifier de rôle. */
+  onEdit?: (role: RoleRow) => void;
+  onDelete?: (role: RoleRow) => void;
+}
+
+export function getRolesColumns({ onView, onEdit, onDelete }: RoleRowActions): ColumnDef<DataTableFeatures, RoleRow>[] {
   return [
     {
       id: "group",
@@ -80,12 +88,12 @@ export function getRolesColumns(onView: (role: RoleRow) => void): ColumnDef<Data
     },
     {
       id: "type",
-      accessorFn: (row) => (row.is_system ? "Système" : "Personnalisé"),
+      accessorFn: (row) => (row.isSystem ? "Système" : "Personnalisé"),
       header: "Type",
       size: 120,
       cell: ({ row }) => (
         <Badge className="rounded-sm" variant="outline">
-          {row.original.is_system ? "Système" : "Personnalisé"}
+          {row.original.isSystem ? "Système" : "Personnalisé"}
         </Badge>
       ),
     },
@@ -106,7 +114,22 @@ export function getRolesColumns(onView: (role: RoleRow) => void): ColumnDef<Data
                 <Eye />
                 Voir les permissions
               </DropdownMenuItem>
+              {row.original.editable && onEdit ? (
+                <DropdownMenuItem onClick={() => onEdit(row.original)}>
+                  <Pencil />
+                  Modifier
+                </DropdownMenuItem>
+              ) : null}
             </DropdownMenuGroup>
+            {row.original.editable && onDelete ? (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem variant="destructive" onClick={() => onDelete(row.original)}>
+                  <Trash2 />
+                  Supprimer
+                </DropdownMenuItem>
+              </>
+            ) : null}
           </DropdownMenuContent>
         </DropdownMenu>
       ),

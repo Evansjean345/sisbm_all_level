@@ -105,16 +105,48 @@ export const LEVEL_DEFAULT_PERMISSIONS: Record<AccessLevel, readonly string[]> =
   ],
 };
 
+/** Actions d'écriture des rôles personnalisés (CRUD). */
+const WRITE_ACTIONS = ["create", "update", "delete"] as const;
+
 /**
- * Vrai si `granted` couvre `required` — copie conforme de `covers()` côté API
- * (`app/domain/identity/role_policy.ts`) : jokers `*` et `ressource:*`.
+ * Permissions implicites, comme l'API (`expandPermissions`,
+ * `app/domain/identity/permission_catalog.ts`) :
+ *   - `ressource:write` ⇒ create, update, delete ;
+ *   - toute écriture ⇒ `ressource:read` ;
+ *   - `command:create` ⇒ `command:immobilize` ⇒ `command:read`.
+ */
+export function expandPermissions(granted: readonly string[]): Set<string> {
+  const out = new Set(granted);
+  for (const p of granted) {
+    const [resource, action] = p.split(":");
+    if (!resource || !action) continue;
+    if (action === "write") for (const a of WRITE_ACTIONS) out.add(`${resource}:${a}`);
+    if (action !== "read") out.add(`${resource}:read`);
+  }
+  if (out.has("command:create")) out.add("command:immobilize");
+  if (out.has("command:immobilize")) out.add("command:read");
+  return out;
+}
+
+/**
+ * Vrai si `granted` couvre `required` — même règle que `covers()` côté API
+ * (`app/domain/identity/role_policy.ts`) : jokers `*` et `ressource:*`, et
+ * implications du catalogue des rôles personnalisés.
+ *
+ * Différence volontaire, pour l'AFFICHAGE seulement : `ressource:write` est
+ * couvert par n'importe laquelle des actions create / update / delete, afin
+ * qu'un rôle qui peut créer sans supprimer voie quand même l'écran de gestion.
+ * L'API, elle, vérifie l'action exacte de chaque requête.
  */
 export function covers(granted: readonly string[], required: string): boolean {
   if (granted.includes(PLATFORM_WILDCARD)) return true;
   if (required === PLATFORM_WILDCARD) return false;
   if (granted.includes(required)) return true;
-  const [resource] = required.split(":");
-  return granted.includes(`${resource}:*`);
+  const [resource, action] = required.split(":");
+  if (granted.includes(`${resource}:*`)) return true;
+  const etendues = expandPermissions(granted);
+  if (etendues.has(required)) return true;
+  return action === "write" && WRITE_ACTIONS.some((a) => etendues.has(`${resource}:${a}`));
 }
 
 /**
@@ -122,9 +154,14 @@ export function covers(granted: readonly string[], required: string): boolean {
  * `isPlatform`) ; puis le code du rôle système ; enfin, pour un rôle propre à
  * une organisation, ses habilitations d'écriture.
  */
-export function levelOf(input: { roleCode?: string | null; permissions?: readonly string[] | null }): AccessLevel {
+export function levelOf(input: {
+  roleCode?: string | null;
+  permissions?: readonly string[] | null;
+  /** `/auth/me` : super administrateur OU rôle personnalisé de l'organisation SISBM. */
+  isPlatform?: boolean;
+}): AccessLevel {
   const permissions = input.permissions ?? [];
-  if (permissions.includes(PLATFORM_WILDCARD) || input.roleCode === "super_admin") return 1;
+  if (input.isPlatform || permissions.includes(PLATFORM_WILDCARD) || input.roleCode === "super_admin") return 1;
   if (input.roleCode === "admin") return 2;
   if (input.roleCode === "operator") return 3;
   return covers(permissions, "user:write") || covers(permissions, "vehicle:write") ? 2 : 3;

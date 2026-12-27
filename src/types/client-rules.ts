@@ -343,6 +343,8 @@ export type RuleActionResult =
 /** GET [/admin]/rules/executions — un déclenchement d'une règle. */
 export interface RuleExecution {
   id: string;
+  /** Référence de l'alerte de conduite (`AL-2026-0412`), reprise dans l'e-mail et le SMS. */
+  reference?: string;
   rule: { id: string; name: string; trigger: EventType; severity: Severity };
   organization: OrganizationRef;
   vehicle: { id: string; registration: string } | null;

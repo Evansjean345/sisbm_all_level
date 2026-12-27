@@ -5,7 +5,9 @@ import { PERMISSION_ACTION_LABELS, PERMISSION_LABELS } from "@/components/status
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { accessLevel, PERMISSION_RESOURCES } from "@/features/roles/roles-table/data";
-import type { Role } from "@/types/role";
+
+/** Ce dont la matrice a besoin d'un rôle (système ou personnalisé). */
+type Role = { id: string; code: string; name: string; permissions: string[] };
 
 function Cell({ role, resource }: { role: Role; resource: string }) {
   const { level, actions } = accessLevel(role.permissions, resource);

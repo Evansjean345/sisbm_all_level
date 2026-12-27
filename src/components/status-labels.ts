@@ -91,6 +91,9 @@ export const PERMISSION_ACTION_LABELS: Record<string, string> = {
   "*": "tout",
   read: "lecture",
   write: "écriture",
+  create: "création",
+  update: "modification",
+  delete: "suppression",
   immobilize: "coupure / rétablissement moteur",
   sensitive: "commandes sensibles",
 };

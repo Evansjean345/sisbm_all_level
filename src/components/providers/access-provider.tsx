@@ -33,6 +33,8 @@ export interface AccessValue {
   can: (permission: string) => boolean;
   /** Niveau 1 : exploitant de la plateforme, routes `/admin/*`. */
   isPlatform: boolean;
+  /** Joker `*` : super administrateur (un rôle personnalisé SISBM ne l'a pas). */
+  isSuperAdmin: boolean;
   /** Niveau 2 : administrateur de son organisation. */
   isOrganizationAdmin: boolean;
   /** Niveau 3 : opérateur, client final (consultation et coupure moteur). */
@@ -95,7 +97,11 @@ export function AccessProvider({
 
   const value = useMemo<AccessValue | null>(() => {
     if (!level) return null;
-    const permissions = me.data?.isPlatform ? ["*"] : (me.data?.permissions ?? LEVEL_DEFAULT_PERMISSIONS[level]);
+    // API antérieure (sans `isSuperAdmin`) : `isPlatform` voulait dire joker `*`.
+    const superAdmin = me.data
+      ? (me.data.isSuperAdmin ?? (me.data.isPlatform === true || (me.data.permissions ?? []).includes("*")))
+      : level === 1;
+    const permissions = superAdmin ? ["*"] : (me.data?.permissions ?? LEVEL_DEFAULT_PERMISSIONS[level]);
     return {
       level,
       meta: LEVEL_META[level],
@@ -103,6 +109,7 @@ export function AccessProvider({
       permissions,
       can: (permission: string) => covers(permissions, permission),
       isPlatform: level === 1,
+      isSuperAdmin: superAdmin,
       isOrganizationAdmin: level === 2,
       isOperator: level === 3,
       organizationId: me.data?.organizationId,

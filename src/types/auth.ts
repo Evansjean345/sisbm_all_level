@@ -23,11 +23,16 @@ export interface CurrentUser extends AuthUser {
   phone?: string | null;
   lastLoginAt?: string | null;
   organization?: { id: string; code: string; name: string; isActive: boolean } | null;
-  role?: { id: string; code: string; name: string } | null;
+  role?: { id: string; code: string; name: string; isSystem?: boolean } | null;
   /** Habilitations du rôle (`ressource:action`, jokers `ressource:*` et `*`). */
   permissions?: string[];
-  /** Détient le joker `*` : exploitant de la plateforme (niveau 1). */
+  /**
+   * Accès au tableau de bord plateforme (niveau 1) : super administrateur, ou
+   * membre de l'équipe SISBM avec un rôle personnalisé (borné à ses permissions).
+   */
   isPlatform?: boolean;
+  /** Détient le joker `*` : pleins pouvoirs (organisations, offres, réglages…). */
+  isSuperAdmin?: boolean;
 }
 
 /* ------------------------------------------------------------ mot de passe oublié */

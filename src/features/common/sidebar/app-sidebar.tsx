@@ -1,5 +1,7 @@
 "use client";
 
+import { useMemo } from "react";
+
 import Link from "next/link";
 
 import { useShallow } from "zustand/react/shallow";
@@ -15,12 +17,14 @@ import {
 } from "@/components/ui/sidebar";
 import { NavMain } from "@/features/common/sidebar/nav-main";
 import { NavUser } from "@/features/common/sidebar/nav-user";
-import type { NavGroup } from "@/navigation/types";
+import { type NavGroup, visibleNav } from "@/navigation/types";
 import { usePreferencesStore } from "@/stores/preferences/preferences-provider";
 
 /** Barre latérale : chaque application lui passe SES entrées de menu (`items`). */
 export function AppSidebar({ items, ...props }: React.ComponentProps<typeof Sidebar> & { items: readonly NavGroup[] }) {
-  const { meta } = useAccess();
+  const { meta, can } = useAccess();
+  // Rôles personnalisés : seules les rubriques couvertes par les habilitations du compte.
+  const visibles = useMemo(() => visibleNav(items, can), [items, can]);
   const { sidebarVariant, sidebarCollapsible, isSynced } = usePreferencesStore(
     useShallow((s) => ({
       sidebarVariant: s.values.sidebar_variant,
@@ -52,7 +56,7 @@ export function AppSidebar({ items, ...props }: React.ComponentProps<typeof Side
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>
-        <NavMain items={items} />
+        <NavMain items={visibles} />
       </SidebarContent>
       <SidebarFooter>
         {/*<SupportCard /> */}

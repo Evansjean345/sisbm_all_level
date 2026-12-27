@@ -22,8 +22,13 @@ export function RoleSheet({ role, onOpenChange }: { role: RoleRow | null; onOpen
                   {role.code}
                 </Badge>
                 <Badge variant="outline" className="rounded-sm">
-                  {role.is_system ? "Rôle système" : "Rôle personnalisé"}
+                  {role.isSystem ? "Rôle système" : "Rôle personnalisé"}
                 </Badge>
+                {role.organization ? (
+                  <Badge variant="outline" className="rounded-sm">
+                    {role.organization.name}
+                  </Badge>
+                ) : null}
                 {role.usersCount !== null ? (
                   <Badge variant="outline" className="rounded-sm">
                     {role.usersCount} utilisateur(s)

@@ -1,9 +1,8 @@
-import type { Role } from "@/types/role";
+import type { ManagedRole } from "@/types/role";
 
-/** Ligne de table : rôle API enrichi du groupe d'affichage et du nombre d'utilisateurs. */
-export type RoleRow = Role & {
+/** Ligne de table : rôle API enrichi du groupe d'affichage. */
+export type RoleRow = ManagedRole & {
   group: string;
-  usersCount: number | null;
 };
 
 export const SYSTEM_GROUP = "Rôles système";
@@ -30,6 +29,9 @@ export function accessLevel(permissions: string[], resource: string): { level: A
   if (permissions.includes("*") || permissions.includes(`${resource}:*`)) return { level: "full", actions: ["*"] };
   const actions = permissions.filter((p) => p.startsWith(`${resource}:`)).map((p) => p.split(":")[1]);
   if (actions.length === 0) return { level: "none", actions };
+  // Rôle personnalisé : les quatre actions CRUD (le journal d'audit n'a que « consulter »).
+  const crud = resource === "audit" ? ["read"] : ["read", "create", "update", "delete"];
+  if (crud.length > 1 && crud.every((a) => actions.includes(a))) return { level: "full", actions };
   if (actions.length === 1 && actions[0] === "read") return { level: "read", actions };
   return { level: "partial", actions };
 }

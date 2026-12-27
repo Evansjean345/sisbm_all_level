@@ -184,6 +184,7 @@ export function RuleExecutions({
               <TableHeader>
                 <TableRow>
                   <TableHead>Date</TableHead>
+                  <TableHead>Référence</TableHead>
                   <TableHead>Règle</TableHead>
                   <TableHead>Véhicule</TableHead>
                   <TableHead>Événement</TableHead>
@@ -199,6 +200,7 @@ export function RuleExecutions({
                       <span className="block">{formatDateTime(e.startedAt)}</span>
                       <span className="text-muted-foreground">{formatRelative(e.startedAt)}</span>
                     </TableCell>
+                    <TableCell className="whitespace-nowrap font-mono text-xs">{e.reference ?? "—"}</TableCell>
                     <TableCell className="min-w-44">
                       <span className="block font-medium">{e.rule.name}</span>
                       <span className="text-muted-foreground text-xs">

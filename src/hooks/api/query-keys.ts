@@ -43,6 +43,8 @@ export const queryKeys = {
   },
   roles: {
     all: ["roles"] as const,
+    catalog: ["roles", "catalog"] as const,
+    managed: (organizationId: string | undefined) => ["roles", "managed", organizationId ?? null] as const,
   },
   users: {
     all: ["users"] as const,
