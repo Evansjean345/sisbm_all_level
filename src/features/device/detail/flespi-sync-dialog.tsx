@@ -19,6 +19,7 @@ import { Field, FieldContent, FieldDescription, FieldGroup, FieldLabel } from "@
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
+import { deviceLabel } from "@/features/device/device-label";
 import { useSyncDeviceFlespi } from "@/hooks/api/use-devices";
 import { useChannels, useDeviceTypes, useFlespiHealth } from "@/hooks/api/use-flespi";
 import { getErrorMessage } from "@/lib/axios";
@@ -98,7 +99,7 @@ export function FlespiSyncDialog({
             Rattacher à flespi
           </DialogTitle>
           <DialogDescription>
-            Crée (ou relie) le device flespi du tracker <span className="font-mono">{device.imei}</span>.
+            Crée (ou relie) le device flespi du tracker <span className="font-mono">{deviceLabel(device)}</span>.
           </DialogDescription>
         </DialogHeader>
         <FieldGroup className="gap-4">
@@ -168,7 +169,7 @@ export function FlespiSyncDialog({
               id="sync-name"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder={`${device.model} ${device.imei}`}
+              placeholder={`${device.model} ${device.imei ?? device.flespiIdent ?? ""}`.trim()}
             />
           </Field>
           <Field orientation="horizontal">

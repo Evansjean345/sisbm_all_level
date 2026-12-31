@@ -206,7 +206,7 @@ function TransferPreview({
           <ul className="list-disc pl-4">
             <li>
               {preview.device
-                ? `Son tracker (IMEI ${preview.device.imei}) : les positions suivantes arrivent chez l'organisation choisie.`
+                ? `Son tracker (${preview.device.imei ? `IMEI ${preview.device.imei}` : "sans IMEI"}) : les positions suivantes arrivent chez l'organisation choisie.`
                 : "Aucun tracker monté."}
             </li>
             <li>Sa dernière position et son état en direct.</li>

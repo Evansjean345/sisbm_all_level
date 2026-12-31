@@ -5,6 +5,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { OrganizationCell } from "@/features/common/organization/organization-select";
 import { DeviceActions } from "@/features/device/device-actions";
 import { DeviceStatusBadge, FlespiBadge } from "@/features/device/device-badges";
+import { deviceLabel } from "@/features/device/device-label";
 import { deviceHref } from "@/features/device/device-links";
 import { formatDateTime } from "@/lib/format";
 import type { Device } from "@/types/device";
@@ -35,7 +36,7 @@ export function DeviceListView({ devices }: { devices: Device[] }) {
                 <div className="flex min-w-0 items-center gap-3">
                   <Button variant="link" size="sm" asChild className="h-auto max-w-72 justify-start px-0 font-mono">
                     <Link href={deviceHref(device.id)} prefetch={false}>
-                      <span className="truncate">{device.imei}</span>
+                      <span className="truncate">{deviceLabel(device)}</span>
                     </Link>
                   </Button>
                   <span className="hidden xl:inline-flex">

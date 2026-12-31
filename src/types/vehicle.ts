@@ -45,7 +45,7 @@ export type ConnectionState = "online" | "offline" | "stale" | (string & {});
 export interface VehicleDetail extends Vehicle {
   device: {
     id: string;
-    imei: string;
+    imei: string | null;
     model: string;
     hasRelay: boolean;
   } | null;
@@ -92,7 +92,7 @@ export type UpdateVehiclePayload = Partial<Omit<CreateVehiclePayload, "vin">>;
  */
 export interface VehicleTransferEffects {
   /** Tracker monté, transféré avec le véhicule. */
-  device: { id: string; imei: string } | null;
+  device: { id: string; imei: string | null } | null;
   driversDetached: number;
   vehicleGroupsLeft: number;
   /** Souscriptions de l'organisation quittée dont le véhicule sort (via leur groupe). */

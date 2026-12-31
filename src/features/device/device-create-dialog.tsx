@@ -43,7 +43,14 @@ const schema = z
   .object({
     /** Organisation propriétaire du boîtier — exigée par POST /admin/devices. */
     organizationId: z.string().min(1, { message: "Choisir l'organisation propriétaire." }),
-    imei: z.string().trim().regex(/^\d+$/, { message: "Chiffres uniquement." }),
+    /**
+     * Facultatif (migration 055 de l'API) : un Micodus est reconnu par son ID
+     * terminal, et un tracker en stock peut être complété plus tard.
+     */
+    imei: z
+      .string()
+      .trim()
+      .refine((v) => v === "" || /^\d+$/.test(v), { message: "Chiffres uniquement." }),
     terminalId: z
       .string()
       .trim()
@@ -76,6 +83,11 @@ const schema = z
     message: "Micodus : l'ID de l'étiquette est requis pour calculer l'ident flespi.",
     path: ["terminalId"],
   })
+  // Hors Micodus, l'ident flespi EST l'IMEI : impossible de créer le device flespi sans.
+  .refine((v) => !v.syncFlespi || v.manufacturer === "micodus" || v.imei !== "", {
+    message: "Requis pour créer le tracker chez flespi. Sinon, désactivez la synchronisation.",
+    path: ["imei"],
+  })
   .refine((v) => !v.syncFlespi || v.flespiChannelId !== "", {
     message: "Choisissez un canal.",
     path: ["flespiChannelId"],
@@ -104,7 +116,7 @@ function toPayload(v: Values): CreateDevicePayload {
   const opt = (s: string) => (s === "" ? undefined : s);
   return {
     organizationId: v.organizationId,
-    imei: v.imei,
+    imei: opt(v.imei),
     terminalId: opt(v.terminalId),
     model: v.model,
     manufacturer: v.manufacturer,
@@ -130,7 +142,12 @@ const TEXT_FIELDS: Array<{
   placeholder: string;
   hint?: string;
 }> = [
-  { name: "imei", label: "IMEI", placeholder: "864356060535359" },
+  {
+    name: "imei",
+    label: "IMEI (facultatif)",
+    placeholder: "864356060535359",
+    hint: "Peut être complété plus tard depuis la fiche du tracker.",
+  },
   {
     name: "terminalId",
     label: "ID terminal (étiquette)",
@@ -194,7 +211,7 @@ export function DeviceCreateDialog({
         toast.success("Tracker enregistré", {
           description: flespi
             ? `Device flespi ${flespi.deviceId} ${flespi.created ? "créé" : "rattaché"} · ident ${flespi.ident}`
-            : `IMEI ${res.data.imei} (en stock, non rattaché à flespi)`,
+            : `${res.data.imei ? `IMEI ${res.data.imei}` : "Sans IMEI"} (en stock, non rattaché à flespi)`,
         });
         onOpenChange(false);
       },

@@ -27,6 +27,7 @@ import { VehicleFormDialog } from "@/features/vehicles/vehicle-form-dialog";
 import { VehicleRowActions } from "@/features/vehicles/vehicle-row-actions";
 import { useVehicle } from "@/hooks/api/use-vehicles";
 import { formatDateTime, formatNumber } from "@/lib/format";
+import { deviceLabel } from "@/features/device/device-label";
 
 export function VehicleDetailView({ id }: { id: string }) {
   const router = useRouter();
@@ -169,7 +170,7 @@ export function VehicleDetailView({ id }: { id: string }) {
                       prefetch={false}
                       className="truncate font-medium font-mono text-sm hover:underline"
                     >
-                      {v.device.imei}
+                      {deviceLabel(v.device)}
                     </Link>
                     <span className="text-muted-foreground text-xs">
                       {v.device.model} · {v.device.hasRelay ? "avec relais" : "sans relais"}
@@ -205,7 +206,7 @@ export function VehicleDetailView({ id }: { id: string }) {
       {v.device ? (
         <UnassignDialog
           deviceId={v.device.id}
-          label={v.device.imei}
+          label={deviceLabel(v.device)}
           open={dialog === "unassign"}
           onOpenChange={close}
         />

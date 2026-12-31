@@ -9,7 +9,12 @@ export type DeviceManufacturer = (typeof DEVICE_MANUFACTURERS)[number];
 
 export interface Device {
   id: string;
-  imei: string;
+  /**
+   * Facultatif (migration 055 de l'API) : un tracker peut être reconnu par son
+   * ident flespi ou son ID constructeur, ou être saisi en stock et complété
+   * plus tard. Pour l'afficher, passer par `deviceLabel()`.
+   */
+  imei: string | null;
   serialNumber: string | null;
   manufacturer: DeviceManufacturer | (string & {});
   model: string;
@@ -59,7 +64,8 @@ export interface DeviceListParams extends PaginationParams {
 export interface CreateDevicePayload {
   /** Organisation propriétaire — exigée par les créations `POST /admin/*`. */
   organizationId: string;
-  imei: string;
+  /** Facultatif : sans IMEI, flespi exige l'ID terminal (Micodus) ou l'ident flespi. */
+  imei?: string;
   terminalId?: string;
   model: string;
   name?: string;
@@ -89,6 +95,11 @@ export interface CreateDeviceMeta {
 }
 
 export interface UpdateDevicePayload {
+  /**
+   * Compléter l'IMEI d'un tracker créé sans : accepté seulement s'il n'en a pas
+   * encore (sinon 409 E_IMEI_IMMUTABLE).
+   */
+  imei?: string;
   serialNumber?: string;
   model?: string;
   hasRelay?: boolean;

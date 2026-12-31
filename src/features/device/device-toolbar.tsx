@@ -48,7 +48,7 @@ export function DeviceToolbar(props: DeviceToolbarProps) {
       <div className="flex flex-col gap-1 md:max-w-lg md:flex-1">
         <InputGroup>
           <InputGroupInput
-            placeholder="Rechercher par IMEI (3 caractères min.)…"
+            placeholder="IMEI, ident flespi ou n° de série (3 caractères min.)…"
             aria-label="Rechercher un tracker"
             inputMode="numeric"
             value={props.search}

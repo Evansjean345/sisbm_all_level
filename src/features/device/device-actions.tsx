@@ -31,6 +31,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { AssignDialog } from "@/features/common/assignment/assign-dialog";
 import { UnassignDialog } from "@/features/common/assignment/unassign-dialog";
+import { deviceLabel } from "@/features/device/device-label";
 import { deviceHref } from "@/features/device/device-links";
 import { useDeleteDevice } from "@/hooks/api/use-devices";
 import { getErrorMessage } from "@/lib/axios";
@@ -59,7 +60,7 @@ export function DeviceActions({ device, variant = "compact", showDetails = true,
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon-sm" aria-label={`Actions pour ${device.imei}`}>
+          <Button variant="ghost" size="icon-sm" aria-label={`Actions pour ${deviceLabel(device)}`}>
             <MoreVertical />
           </Button>
         </DropdownMenuTrigger>
@@ -136,16 +137,21 @@ export function DeviceActions({ device, variant = "compact", showDetails = true,
       <AssignDialog
         mode="device"
         deviceId={device.id}
-        deviceLabel={device.imei}
+        deviceLabel={deviceLabel(device)}
         organizationId={device.organizationId}
         open={dialog === "assign"}
         onOpenChange={close}
       />
-      <UnassignDialog deviceId={device.id} label={device.imei} open={dialog === "unassign"} onOpenChange={close} />
+      <UnassignDialog
+        deviceId={device.id}
+        label={deviceLabel(device)}
+        open={dialog === "unassign"}
+        onOpenChange={close}
+      />
       <ConfirmDialog
         open={dialog === "delete"}
         onOpenChange={close}
-        title={`Supprimer le tracker ${device.imei} ?`}
+        title={`Supprimer le tracker ${deviceLabel(device)} ?`}
         description={
           linked
             ? "Le device est d'abord supprimé chez flespi, puis archivé dans SISBM. Un tracker encore monté ne peut pas être supprimé."
@@ -157,7 +163,7 @@ export function DeviceActions({ device, variant = "compact", showDetails = true,
         onConfirm={() =>
           remove.mutate(device.id, {
             onSuccess: () => {
-              toast.success("Tracker supprimé", { description: device.imei });
+              toast.success("Tracker supprimé", { description: deviceLabel(device) });
               setDialog(null);
               onDeleted?.();
             },

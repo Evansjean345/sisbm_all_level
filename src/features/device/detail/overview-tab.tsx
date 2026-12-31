@@ -29,7 +29,7 @@ export function OverviewTab({ device }: { device: DeviceDetail }) {
         <CardContent>
           <DetailList
             items={[
-              { label: "IMEI", value: device.imei, mono: true },
+              { label: "IMEI", value: device.imei ?? "Non renseigné", mono: true },
               { label: "Numéro de série", value: device.serialNumber ?? "—" },
               { label: "Fabricant", value: <span className="capitalize">{device.manufacturer}</span> },
               { label: "Modèle", value: device.model },

@@ -5,6 +5,7 @@ import trackerImage from "@/assets/micodus.jpg";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { DeviceActions } from "@/features/device/device-actions";
 import { DeviceStatusBadge, FlespiBadge } from "@/features/device/device-badges";
+import { deviceLabel } from "@/features/device/device-label";
 import { deviceHref } from "@/features/device/device-links";
 import { formatDate } from "@/lib/format";
 import type { Device } from "@/types/device";
@@ -27,7 +28,7 @@ export function DeviceGridView({ devices }: { devices: Device[] }) {
             </Link>
           </CardContent>
           <CardHeader>
-            <CardTitle className="truncate font-mono">{device.imei}</CardTitle>
+            <CardTitle className="truncate font-mono">{deviceLabel(device)}</CardTitle>
             <CardDescription className="truncate">
               {device.organization ? (
                 <span className="font-medium text-foreground">{device.organization.name} · </span>

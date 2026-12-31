@@ -18,6 +18,7 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
+import { deviceLabel } from "@/features/device/device-label";
 import { useAssignDevice, useDevices } from "@/hooks/api/use-devices";
 import { useVehicles } from "@/hooks/api/use-vehicles";
 import { getErrorMessage } from "@/lib/axios";
@@ -70,7 +71,7 @@ export function AssignDialog({
           value: v.id,
           label: `${v.registration}${v.brand ? ` · ${v.brand} ${v.model ?? ""}` : ""}`,
         }))
-      : (devices.data?.data ?? []).map((d) => ({ value: d.id, label: `${d.imei} · ${d.model}` }));
+      : (devices.data?.data ?? []).map((d) => ({ value: d.id, label: `${deviceLabel(d)} · ${d.model}` }));
   const loading = props.mode === "device" ? vehicles.isPending : devices.isPending;
 
   function submit() {

@@ -20,6 +20,7 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/in
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Spinner } from "@/components/ui/spinner";
 import type { GroupFamily } from "@/features/common/groups/group-family";
+import { deviceLabel } from "@/features/device/device-label";
 import { useDevices } from "@/hooks/api/use-devices";
 import { useDrivers } from "@/hooks/api/use-drivers";
 import { useAssignGroupMembers } from "@/hooks/api/use-groups";
@@ -99,7 +100,7 @@ export function GroupMembersPicker({
     }
     return (devices.data?.data ?? []).map((device) => ({
       id: device.id,
-      label: device.imei,
+      label: deviceLabel(device),
       hint: [device.model, device.simMsisdn].filter(Boolean).join(" · ") || "—",
     }));
   }, [kind, vehicles.data, devices.data, drivers.data]);

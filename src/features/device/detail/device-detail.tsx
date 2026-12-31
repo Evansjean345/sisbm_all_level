@@ -21,6 +21,7 @@ import { OverviewTab } from "@/features/device/detail/overview-tab";
 import { TelemetryTab } from "@/features/device/detail/telemetry-tab";
 import { DeviceActions } from "@/features/device/device-actions";
 import { DeviceStatusBadge, FlespiBadge } from "@/features/device/device-badges";
+import { deviceLabel } from "@/features/device/device-label";
 import type { DeviceTab } from "@/features/device/device-links";
 import { useDevice } from "@/hooks/api/use-devices";
 
@@ -56,7 +57,9 @@ export function DeviceDetailView({ id }: { id: string }) {
 
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div className="flex min-w-0 flex-col gap-2">
-          <h1 className="truncate font-medium font-mono text-2xl leading-none tracking-tight sm:text-3xl">{d.imei}</h1>
+          <h1 className="truncate font-medium font-mono text-2xl leading-none tracking-tight sm:text-3xl">
+            {deviceLabel(d)}
+          </h1>
           <div className="flex flex-wrap items-center gap-2 text-muted-foreground text-sm">
             <span className="capitalize">
               {d.manufacturer} {d.model}

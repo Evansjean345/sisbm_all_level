@@ -32,7 +32,8 @@ function sortDevices(devices: Device[], sort: DeviceSort): Device[] {
   const copy = [...devices];
   if (sort === "created") return copy.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   if (sort === "status") return copy.sort((a, b) => (STATUS_ORDER[a.status] ?? 9) - (STATUS_ORDER[b.status] ?? 9));
-  return copy.sort((a, b) => a.imei.localeCompare(b.imei));
+  // Trackers sans IMEI (migration 055) en fin de liste.
+  return copy.sort((a, b) => (a.imei ?? "\uffff").localeCompare(b.imei ?? "\uffff"));
 }
 
 export function Devices({ view }: { view: DeviceView }) {
@@ -108,7 +109,8 @@ export function Devices({ view }: { view: DeviceView }) {
             }
             columns={[
               { header: "Organisation", value: (d) => d.organization?.name ?? "", width: 22 },
-              { header: "IMEI", value: (d) => d.imei, width: 18 },
+              { header: "IMEI", value: (d) => d.imei ?? "", width: 18 },
+              { header: "Ident flespi", value: (d) => d.flespiIdent ?? "", width: 16 },
               { header: "N° de série", value: (d) => d.serialNumber ?? "", width: 14 },
               { header: "Fabricant", value: (d) => d.manufacturer, width: 14 },
               { header: "Modèle", value: (d) => d.model, width: 14 },

@@ -23,11 +23,17 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { deviceLabel } from "@/features/device/device-label";
 import { useUpdateDevice } from "@/hooks/api/use-devices";
 import { getErrorMessage } from "@/lib/axios";
 import { DEVICE_STATUSES, type Device, type DeviceStatus, type UpdateDevicePayload } from "@/types/device";
 
 const schema = z.object({
+  /** Seulement pour un tracker créé sans IMEI : une fois renseigné, il ne se modifie plus. */
+  imei: z
+    .string()
+    .trim()
+    .refine((v) => v === "" || /^\d+$/.test(v), { message: "Chiffres uniquement." }),
   name: z.string().trim().max(255),
   model: z.string().trim().min(2).max(40),
   serialNumber: z.string().trim().max(40),
@@ -75,6 +81,7 @@ export function DeviceEditDialog({
   useEffect(() => {
     if (open) {
       form.reset({
+        imei: "",
         name: "",
         model: device.model,
         serialNumber: device.serialNumber ?? "",
@@ -91,6 +98,7 @@ export function DeviceEditDialog({
   function onSubmit(v: Values) {
     // N'envoie que les champs modifiés (le nom et l'ident sont répercutés chez flespi).
     const payload: UpdateDevicePayload = {};
+    if (!device.imei && v.imei) payload.imei = v.imei;
     if (v.name) payload.name = v.name;
     if (v.model !== device.model) payload.model = v.model;
     if (v.serialNumber && v.serialNumber !== (device.serialNumber ?? "")) payload.serialNumber = v.serialNumber;
@@ -109,7 +117,7 @@ export function DeviceEditDialog({
       { id: device.id, payload },
       {
         onSuccess: () => {
-          toast.success("Tracker mis à jour", { description: device.imei });
+          toast.success("Tracker mis à jour", { description: payload.imei ?? deviceLabel(device) });
           onOpenChange(false);
         },
         onError: (error) => toast.error("Mise à jour impossible", { description: getErrorMessage(error) }),
@@ -122,10 +130,33 @@ export function DeviceEditDialog({
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Modifier le tracker</DialogTitle>
-          <DialogDescription className="font-mono">{device.imei}</DialogDescription>
+          <DialogDescription className="font-mono">{deviceLabel(device)}</DialogDescription>
         </DialogHeader>
         <form id="device-edit-form" noValidate onSubmit={form.handleSubmit(onSubmit)}>
           <FieldGroup className="gap-4">
+            {device.imei ? null : (
+              <Controller
+                control={form.control}
+                name="imei"
+                render={({ field, fieldState }) => (
+                  <Field className="gap-1.5" data-invalid={fieldState.invalid}>
+                    <FieldLabel htmlFor="device-edit-imei">IMEI</FieldLabel>
+                    <Input
+                      {...field}
+                      id="device-edit-imei"
+                      placeholder="864356060535359"
+                      inputMode="numeric"
+                      autoComplete="off"
+                      aria-invalid={fieldState.invalid}
+                    />
+                    <FieldDescription>
+                      Ce tracker n'a pas encore d'IMEI. Une fois enregistré, il ne pourra plus être modifié.
+                    </FieldDescription>
+                    {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                  </Field>
+                )}
+              />
+            )}
             <div className="grid gap-4 sm:grid-cols-2">
               {TEXT_FIELDS.map((f) => (
                 <Controller

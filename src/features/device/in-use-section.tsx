@@ -8,6 +8,7 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 import { Skeleton } from "@/components/ui/skeleton";
 import { DeviceActions } from "@/features/device/device-actions";
 import { FlespiBadge } from "@/features/device/device-badges";
+import { deviceLabel } from "@/features/device/device-label";
 import { deviceHref } from "@/features/device/device-links";
 import { formatRelative } from "@/lib/format";
 import type { Device } from "@/types/device";
@@ -44,7 +45,7 @@ export function InUseSection({ devices, loading }: { devices: Device[]; loading:
                   <div className="flex min-w-0 flex-col gap-1">
                     <CardTitle className="truncate font-mono leading-none">
                       <Link href={deviceHref(device.id)} prefetch={false} className="hover:underline">
-                        {device.imei}
+                        {deviceLabel(device)}
                       </Link>
                     </CardTitle>
                     <CardDescription className="text-xs">
